@@ -123,9 +123,22 @@ Steps:
 
 ---
 
-## M3 — Exercises (catalog + detail/editor)
+## M3 — Exercises (catalog + detail/editor) ✅ DONE
 
 **Goal:** browse, create, view and (immutably) edit exercises; load the seed catalog.
+
+> **Status: complete** (branch `m3-exercises`, merged to `main`). 156 tests green; build green
+> (seed JSON + SVGs emit to `dist/`). Shipped `lib/markdown.ts` (safe renderer, escape-first +
+> href scheme allowlist — independently fuzzed, no XSS bypass), `data/seed.ts` (parse/normalize
+> hashes, BASE_URL fetch, never throws) + 4 seed exercises with SVG images + empty block/workout
+> stubs, `components/exercise-filter.ts`, `exercise-editor-helpers.ts` (buildExercise,
+> resolveSaveTarget), `use-exercises.ts`, `ExerciseCatalog.tsx`, `ExerciseEditor.tsx`; wired the
+> exercise routes. Review: 0 critical, 1 high fixed (save-as-new of unchanged content navigated
+> to a dead page; now resolves to the dedup twin). **Deferred follow-ups (pick up later):**
+> (a) pasted image bytes are also stored in localStorage — move to IndexedDB-only with a
+> rehydration pass (M7/M8); (b) remove lacks a block-reference guard — add in **M4** when blocks
+> exist; (c) emphasis can splice tags inside a link URL (inert, link-breaking) — minor; (d)
+> `useExercises` re-merges every render — memoize if it shows up (M8).
 
 Steps:
 1. `lib/markdown.ts` — minimal safe renderer (bold, italics, bullet/numbered lists, links,
