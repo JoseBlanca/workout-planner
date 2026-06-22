@@ -285,9 +285,23 @@ Steps:
 
 ---
 
-## M8 — Polish
+## M8 — Polish ✅ DONE
 
 **Goal:** make it pleasant and robust on a phone during a workout.
+
+> **Status: complete** (branch `m8-polish`, merged to `main`). 350 tests green; build green
+> (`/workout-planner/` base + seed JSON/images emit). Part A: responsive/mobile-first (44px tap
+> targets, large run countdown, reflowing controls, reduced-motion), a11y (route-synced title,
+> nav aria-current, focus-visible, AA tokens, role=timer/progressbar/toolbar, labeled controls),
+> a pleasant two-note chime over a shared AudioContext, a feature-detected Wake Lock hook (held
+> while a run is live), shared EmptyState (loading/no-match/empty) across catalogs, README. Part
+> B (deferred fixes closed): `duplicate-name.ts` uniqueCopyName resolves the cross-catalog
+> duplicate dead-page class (verified by a real build+merge integration test); use-exercises/
+> use-blocks/use-workouts memoize the merge (keyed on the stable store snapshot + seed; no
+> staleness). Review: 0 critical, 0 high. **Remaining minor follow-ups (optional):** harden the
+> duplicate handlers to read names at click time (latent, currently unreachable); reload-from-
+> IndexedDB image rehydration on a fresh device; a domain-level entity validator; visual/phone
+> audio/wake-lock need a hand check in `npm run dev`.
 
 Steps:
 1. Responsive / mobile-first pass (run view especially: large tap targets, readable countdown).

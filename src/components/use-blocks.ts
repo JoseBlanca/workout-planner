@@ -5,7 +5,7 @@
 // both are merged with the M1 dedup (`buildCatalog`), which normalizes every
 // entity's recursive content hash so blocks reference final exercise ids.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { buildCatalog, loadSeed } from "../data/seed.ts";
 import type { Catalog } from "../domain/merge.ts";
 import type { Block, Exercise, Workout } from "../domain/types.ts";
@@ -43,12 +43,18 @@ export function useBlocks(): BlocksView {
     };
   }, []);
 
-  const deviceCatalog: Catalog = {
-    exercises: device.exercises,
-    blocks: device.blocks,
-    workouts: device.workouts,
-  };
-  const merged = buildCatalog(seed, deviceCatalog);
+  // Memoize the merge (see use-exercises.ts): `device` is a referentially stable
+  // store snapshot and `seed` is loaded once, so the catalog is rebuilt only when
+  // device data or the seed actually change, not on every render.
+  const merged = useMemo(
+    () =>
+      buildCatalog(seed, {
+        exercises: device.exercises,
+        blocks: device.blocks,
+        workouts: device.workouts,
+      }),
+    [seed, device],
+  );
   return {
     blocks: merged.blocks,
     exercises: merged.exercises,

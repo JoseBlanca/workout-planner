@@ -25,6 +25,7 @@ import { formatRoute } from "../lib/router.ts";
 import { playEndCue } from "../lib/sound.ts";
 import { useCountdown } from "../lib/use-countdown.ts";
 import { storeApi, useStore } from "../lib/use-store.ts";
+import { useWakeLock } from "../lib/use-wake-lock.ts";
 import { useWorkouts } from "./use-workouts.ts";
 
 interface RunViewProps {
@@ -105,6 +106,10 @@ function RunSession({ workout, blocks, exercises }: SessionProps): ReactNode {
     setRun((prev) => runReducer(prev, action, steps));
   };
 
+  // Keep the phone screen awake while the run is live (not finished). Feature-detected
+  // and no-throw; a paused run still holds the lock so the screen stays on between sets.
+  useWakeLock(steps.length > 0 && run.status !== "finished");
+
   if (steps.length === 0) {
     return (
       <section className="run-view">
@@ -161,7 +166,14 @@ function RunHeader({ workout, index, total }: HeaderProps): ReactNode {
       <p className="run-view__progress">
         Step {stepNumber} of {total}
       </p>
-      <div className="run-view__bar" aria-hidden="true">
+      <div
+        className="run-view__bar"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={stepNumber}
+        aria-label={`Step ${stepNumber} of ${total}`}
+      >
         <div className="run-view__bar-fill" style={{ width: `${pct}%` }} />
       </div>
     </header>
@@ -239,7 +251,12 @@ function RepsSet({ reps, onDone }: RepsSetProps): ReactNode {
   return (
     <div className="run-step__metric">
       <div className="run-step__reps">{reps} reps</div>
-      <button type="button" className="run-step__primary" onClick={onDone}>
+      <button
+        type="button"
+        className="run-step__primary"
+        onClick={onDone}
+        aria-label={`Done — ${reps} reps`}
+      >
         Done
       </button>
     </div>
@@ -259,7 +276,14 @@ function TimeSet({ seconds, paused, onDone }: TimeSetProps): ReactNode {
 
   return (
     <div className="run-step__metric">
-      <div className="run-step__countdown">{countdown.remaining}</div>
+      <div
+        className="run-step__countdown"
+        role="timer"
+        aria-live="off"
+        aria-label={`${countdown.remaining} seconds remaining`}
+      >
+        {countdown.remaining}
+      </div>
       {!countdown.running && countdown.remaining === seconds ? (
         <button type="button" className="run-step__primary" onClick={countdown.start}>
           Start ({seconds}s)
@@ -293,7 +317,14 @@ function RestCard({ step, paused, onEnd }: RestCardProps): ReactNode {
     <div className="run-step run-step--rest">
       <div className="run-step__context">{step.label}</div>
       <h2 className="run-step__title">Rest</h2>
-      <div className="run-step__countdown run-step__countdown--rest">{countdown.remaining}</div>
+      <div
+        className="run-step__countdown run-step__countdown--rest"
+        role="timer"
+        aria-live="off"
+        aria-label={`Rest: ${countdown.remaining} seconds remaining`}
+      >
+        {countdown.remaining}
+      </div>
       {step.nextExerciseName !== undefined ? (
         <p className="app-shell__note">Next: {step.nextExerciseName}</p>
       ) : null}
@@ -332,7 +363,7 @@ interface ControlsProps {
 function RunControls({ run, stepCount, dispatch }: ControlsProps): ReactNode {
   const paused = run.status === "paused";
   return (
-    <div className="run-view__controls">
+    <div className="run-view__controls" role="toolbar" aria-label="Run controls">
       <button
         type="button"
         onClick={() => dispatch({ type: "prev" })}

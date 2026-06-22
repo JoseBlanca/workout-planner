@@ -16,37 +16,71 @@ function resolveAudioContextCtor(): AudioContextCtor | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
+/** The two notes of the end cue: a rising perfect-fifth chime (A5 → E6). */
+const CUE_NOTES: readonly {
+  readonly freq: number;
+  readonly start: number;
+  readonly dur: number;
+}[] = [
+  { freq: 880, start: 0, dur: 0.12 }, // A5
+  { freq: 1318.5, start: 0.11, dur: 0.2 }, // E6 — slight overlap for a smooth chime
+];
+
 /**
- * Play a short beep. Creates an AudioContext oscillator, ramps a brief tone, and
- * stops it. No-ops (never throws) when WebAudio is unavailable or construction fails.
+ * Play a short, pleasant two-note chime (a rising fifth) to signal a countdown
+ * reached zero. Uses a shared AudioContext so the tone is reliable when fired
+ * repeatedly mid-workout (creating a fresh context every time can be throttled by
+ * the browser). Each note is a sine ramped up then down to avoid an audible click.
+ * No-ops (never throws) when WebAudio is unavailable or construction fails.
  */
 export function playBeep(): void {
-  const Ctor = resolveAudioContextCtor();
-  if (Ctor === null) {
+  const ctx = sharedContext();
+  if (ctx === null) {
     return;
   }
   try {
-    const ctx = new Ctor();
-    const oscillator = ctx.createOscillator();
-    const gain = ctx.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = 880; // A5 — clearly audible
-    const now = ctx.currentTime;
-    const duration = 0.18;
-    // Quick attack then exponential decay to avoid an audible click.
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.3, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    oscillator.connect(gain).connect(ctx.destination);
-    oscillator.start(now);
-    oscillator.stop(now + duration);
-    // Release the context shortly after the tone finishes.
-    oscillator.onended = (): void => {
-      void ctx.close().catch(() => {});
-    };
+    // A suspended context (autoplay policy before a user gesture) can be resumed
+    // from within the gesture that triggered the cue.
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => {});
+    }
+    const base = ctx.currentTime;
+    for (const note of CUE_NOTES) {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = note.freq;
+      const t0 = base + note.start;
+      const t1 = t0 + note.dur;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.3, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t1);
+      oscillator.connect(gain).connect(ctx.destination);
+      oscillator.start(t0);
+      oscillator.stop(t1);
+    }
   } catch {
-    // A blocked/again-failed AudioContext must not break the run.
+    // A blocked/failed AudioContext must not break the run.
   }
+}
+
+/** Lazily-created shared AudioContext, or null when WebAudio is unavailable. */
+let cachedContext: AudioContext | null | undefined;
+function sharedContext(): AudioContext | null {
+  if (cachedContext !== undefined) {
+    return cachedContext;
+  }
+  const Ctor = resolveAudioContextCtor();
+  if (Ctor === null) {
+    cachedContext = null;
+    return null;
+  }
+  try {
+    cachedContext = new Ctor();
+  } catch {
+    cachedContext = null;
+  }
+  return cachedContext;
 }
 
 /**
@@ -69,4 +103,9 @@ export function vibrate(ms: number): void {
 export function playEndCue(): void {
   playBeep();
   vibrate(200);
+}
+
+/** TEST-ONLY: drop the cached AudioContext so a freshly-stubbed one is picked up. */
+export function __resetAudioForTest(): void {
+  cachedContext = undefined;
 }

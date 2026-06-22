@@ -9,7 +9,7 @@
 // catalog/detail can display the currently-loaded exercise's image directly. A
 // full reload-from-IndexedDB rehydration pass is deferred (M7 export/import era).
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { buildCatalog, loadSeed } from "../data/seed.ts";
 import type { Catalog } from "../domain/merge.ts";
 import type { Exercise } from "../domain/types.ts";
@@ -41,11 +41,19 @@ export function useExercises(): ExercisesView {
     };
   }, []);
 
-  const deviceCatalog: Catalog = {
-    exercises: device.exercises,
-    blocks: device.blocks,
-    workouts: device.workouts,
-  };
-  const merged = buildCatalog(seed, deviceCatalog);
+  // Memoize the merge so it doesn't re-hash the whole catalog (and mint new array
+  // identities, defeating downstream useMemo) on every render. `device` is the
+  // store snapshot — referentially STABLE via useSyncExternalStore until the data
+  // actually changes — and `seed` is loaded once into state, so keying on both
+  // recomputes exactly when (and only when) device data or the seed change.
+  const merged = useMemo(
+    () =>
+      buildCatalog(seed, {
+        exercises: device.exercises,
+        blocks: device.blocks,
+        workouts: device.workouts,
+      }),
+    [seed, device],
+  );
   return { exercises: merged.exercises, seedLoaded };
 }

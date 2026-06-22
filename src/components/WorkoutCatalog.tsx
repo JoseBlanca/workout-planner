@@ -10,6 +10,8 @@ import { workoutHash } from "../domain/content-hash.ts";
 import type { Block, ContentHash, Workout } from "../domain/types.ts";
 import { formatRoute } from "../lib/router.ts";
 import { storeApi } from "../lib/use-store.ts";
+import { uniqueCopyName } from "./duplicate-name.ts";
+import { EmptyState } from "./EmptyState.tsx";
 import { useWorkouts } from "./use-workouts.ts";
 import { filterWorkouts } from "./workout-filter.ts";
 
@@ -29,13 +31,21 @@ function removeDeviceWorkout(id: string): void {
   });
 }
 
-/** Persist a device copy of `source` under a fresh id; returns the new id (or null). */
-function duplicateWorkout(source: Workout, blocks: readonly Block[]): string | null {
+/**
+ * Persist a device copy of `source` under a fresh id; returns the new id (or null).
+ * The copy gets a uniquified "(copy …)" name so duplicating twice never produces a
+ * content-identical workout that the merge dedups onto the prior copy → dead page.
+ */
+function duplicateWorkout(
+  source: Workout,
+  blocks: readonly Block[],
+  existingNames: readonly string[],
+): string | null {
   const newId = crypto.randomUUID();
   const copy: Workout = {
     ...source,
     id: newId,
-    name: `${source.name} (copy)`,
+    name: uniqueCopyName(source.name, existingNames),
     source: "device",
     blockRefs: [...source.blockRefs],
     createdAt: new Date().toISOString(),
@@ -97,7 +107,11 @@ export function WorkoutCatalog(): ReactNode {
   };
 
   const handleDuplicate = (workout: Workout): void => {
-    const newId = duplicateWorkout(workout, blocks);
+    const newId = duplicateWorkout(
+      workout,
+      blocks,
+      workouts.map((w) => w.name),
+    );
     if (newId !== null) {
       window.location.hash = formatRoute({ kind: "workout-detail", id: newId });
     }
@@ -123,7 +137,15 @@ export function WorkoutCatalog(): ReactNode {
       </div>
 
       {visible.length === 0 ? (
-        <p className="app-shell__note">{seedLoaded ? "No workouts match." : "Loading workouts…"}</p>
+        <EmptyState
+          loaded={seedLoaded}
+          hasAny={workouts.length > 0}
+          loadingLabel="Loading workouts…"
+          noMatchLabel="No workouts match your search."
+          emptyLabel="No workouts yet. Assemble blocks into a workout you can run."
+          createHref={formatRoute({ kind: "workout-detail", id: NEW_WORKOUT_ID })}
+          createLabel="Create your first workout"
+        />
       ) : (
         <ul className="exercise-catalog__list">
           {visible.map((workout) => (
