@@ -61,22 +61,54 @@ interface DedupOutcome<T> {
 }
 
 /**
+ * Pick an id for a genuinely-new entity that does not collide with one already
+ * in use. The catalog dedups by *content*, so two different-content entities may
+ * legitimately arrive with the same id (e.g. a slug reused across exports); they
+ * must not share an id in the merged catalog, or the `id -> child hash` lookups
+ * built downstream would collapse and corrupt hashing. The derived id is
+ * deterministic (suffixed with the content hash) so re-imports stay idempotent.
+ */
+function freeId(id: string, hash: ContentHash, usedIds: ReadonlySet<string>): string {
+  if (!usedIds.has(id)) {
+    return id;
+  }
+  let candidate = `${id}#${hash}`;
+  let n = 1;
+  while (usedIds.has(candidate)) {
+    candidate = `${id}#${hash}-${n}`;
+    n++;
+  }
+  return candidate;
+}
+
+/**
  * Dedup `incoming` against `existing` by content hash.
- * `hashOf` returns the (already-recomputed) content hash for an entity.
- * `idOf` extracts its id. Existing entities are kept as-is and never duplicated.
+ * `hashOf` returns the (recomputed) content hash for an entity; `idOf` extracts
+ * its id; `rebuild` returns the entity with its final id and content hash applied.
+ *
+ * Existing entities are kept (their content hash normalized) and never
+ * duplicated. An incoming entity whose content hash already exists is skipped and
+ * its id remapped to the existing one. An incoming entity with new content but an
+ * id that collides with one already in use is added under a fresh unique id.
  */
 function dedup<T>(
   existing: readonly T[],
   incoming: readonly T[],
   idOf: (entity: T) => string,
   hashOf: (entity: T) => ContentHash,
+  rebuild: (entity: T, id: string, hash: ContentHash) => T,
 ): DedupOutcome<T> {
   const byHash = new Map<ContentHash, string>();
+  const usedIds = new Set<string>();
+  const merged: T[] = [];
   for (const entity of existing) {
-    byHash.set(hashOf(entity), idOf(entity));
+    const id = idOf(entity);
+    const hash = hashOf(entity);
+    byHash.set(hash, id);
+    usedIds.add(id);
+    merged.push(rebuild(entity, id, hash));
   }
 
-  const merged: T[] = [...existing];
   const idRemap = new Map<string, string>();
   let added = 0;
   let deduped = 0;
@@ -89,9 +121,11 @@ function dedup<T>(
       idRemap.set(id, existingId);
       deduped++;
     } else {
-      byHash.set(hash, id);
-      idRemap.set(id, id);
-      merged.push(entity);
+      const finalId = freeId(id, hash, usedIds);
+      usedIds.add(finalId);
+      byHash.set(hash, finalId);
+      idRemap.set(id, finalId);
+      merged.push(rebuild(entity, finalId, hash));
       added++;
     }
   }
@@ -117,12 +151,12 @@ export function mergeImport(existing: Catalog, incoming: Catalog): MergeResult {
     incoming.exercises,
     (e) => e.id,
     (e) => exerciseHash(e),
+    (e, id, hash) => ({ ...e, id, contentHash: hash }),
   );
 
   // 2. Remap incoming block items' exercise refs, recompute their hashes.
-  const exHashById = new Map<string, ContentHash>(
-    exDedup.merged.map((e) => [e.id, exerciseHash(e)]),
-  );
+  // Keyed by the *final* (post-dedup, post-rename) ids in the merged catalog.
+  const exHashById = new Map<string, ContentHash>(exDedup.merged.map((e) => [e.id, e.contentHash]));
   const remappedIncomingBlocks: Block[] = incoming.blocks.map((blk) => {
     const items = blk.items.map((item) => ({
       ...item,
@@ -138,11 +172,12 @@ export function mergeImport(existing: Catalog, incoming: Catalog): MergeResult {
     remappedIncomingBlocks,
     (b) => b.id,
     (b) => blockHash(b, exHashById),
+    (b, id, hash) => ({ ...b, id, contentHash: hash }),
   );
 
   // 4. Remap incoming workout blockRefs, recompute their hashes.
   const blkHashById = new Map<string, ContentHash>(
-    blkDedup.merged.map((b) => [b.id, blockHash(b, exHashById)]),
+    blkDedup.merged.map((b) => [b.id, b.contentHash]),
   );
   const remappedIncomingWorkouts: Workout[] = incoming.workouts.map((wk) => {
     const blockRefs = wk.blockRefs.map((ref) => remapId(ref, blkDedup.idRemap));
@@ -156,6 +191,7 @@ export function mergeImport(existing: Catalog, incoming: Catalog): MergeResult {
     remappedIncomingWorkouts,
     (w) => w.id,
     (w) => workoutHash(w, blkHashById),
+    (w, id, hash) => ({ ...w, id, contentHash: hash }),
   );
 
   // Detect unresolved references across the final merged catalog.
