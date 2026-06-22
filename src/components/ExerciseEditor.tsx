@@ -23,6 +23,7 @@ import {
   type ExerciseFormValues,
   formFromExercise,
   pickImageItem,
+  resolveSaveTarget,
 } from "./exercise-editor-helpers.ts";
 import { useExercises } from "./use-exercises.ts";
 
@@ -77,6 +78,7 @@ export function ExerciseEditor({ id }: EditorProps): ReactNode {
       initial={initial}
       missing={!isCreate && source === undefined && seedLoaded}
       heading={isCreate ? "New exercise" : (source?.name ?? "Exercise")}
+      catalog={exercises}
     />
   );
 }
@@ -85,9 +87,11 @@ interface FormProps {
   readonly initial: ExerciseFormValues;
   readonly missing: boolean;
   readonly heading: string;
+  /** The merged seed+device catalog, used to resolve the post-save target. */
+  readonly catalog: readonly Exercise[];
 }
 
-function EditorForm({ initial, missing, heading }: FormProps): ReactNode {
+function EditorForm({ initial, missing, heading, catalog }: FormProps): ReactNode {
   const [form, setForm] = useState<ExerciseFormValues>(initial);
   const [error, setError] = useState<string | null>(null);
 
@@ -121,6 +125,16 @@ function EditorForm({ initial, missing, heading }: FormProps): ReactNode {
     const newId = crypto.randomUUID();
     const exercise = buildExercise(form, newId);
 
+    // Exercises dedup by content hash. If an identical one already exists (a seed
+    // twin or one already saved), persisting would create a device duplicate that
+    // the merge drops — and navigating to the minted id would land on a dead
+    // "not found" page. So navigate to the surviving twin and skip the save.
+    const target = resolveSaveTarget(catalog, exercise);
+    if (!target.shouldPersist) {
+      navigateTo(target.targetId);
+      return;
+    }
+
     // Persist a pasted image blob to IndexedDB keyed by the new id (best-effort;
     // the in-memory store already carries the dataUrl for immediate display).
     if (exercise.image?.kind === "pasted") {
@@ -138,9 +152,7 @@ function EditorForm({ initial, missing, heading }: FormProps): ReactNode {
       setError(`Could not save: ${result.error}`);
       return;
     }
-    // The merge dedups an identical exercise onto its existing twin; navigate to
-    // the freshly-saved id (the store keeps it as a distinct device entity).
-    navigateTo(exercise.id);
+    navigateTo(target.targetId);
   };
 
   const setMetricKind = (value: string): void => {

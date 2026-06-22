@@ -7,6 +7,7 @@ import {
   buildExercise,
   type ExerciseFormValues,
   pickImageItem,
+  resolveSaveTarget,
 } from "../../src/components/exercise-editor-helpers.ts";
 import { exerciseHash } from "../../src/domain/content-hash.ts";
 import type { Exercise } from "../../src/domain/types.ts";
@@ -130,5 +131,33 @@ describe("pickImageItem", () => {
   it("returns null for null/undefined input", () => {
     expect(pickImageItem(null)).toBeNull();
     expect(pickImageItem(undefined)).toBeNull();
+  });
+});
+
+describe("resolveSaveTarget", () => {
+  const built = buildExercise({ ...emptyForm, name: "Plank", text: "Hold" }, "new-uuid");
+
+  it("persists and navigates to the new id when no twin exists", () => {
+    const target = resolveSaveTarget([], built);
+    expect(target).toEqual({ targetId: "new-uuid", shouldPersist: true });
+  });
+
+  it("navigates to a seed twin's id and skips persisting when content is identical", () => {
+    // A seed exercise with the SAME content but a different id (slug).
+    const seed = buildExercise({ ...emptyForm, name: "Plank", text: "Hold" }, "plank");
+    const seedAsSeed: Exercise = { ...seed, id: "plank", source: "seed" };
+    expect(seedAsSeed.contentHash).toBe(built.contentHash);
+
+    const target = resolveSaveTarget([seedAsSeed], built);
+    expect(target).toEqual({ targetId: "plank", shouldPersist: false });
+  });
+
+  it("still navigates to the new id when a same-named but different-content exercise exists", () => {
+    const other = buildExercise({ ...emptyForm, name: "Plank", text: "Different" }, "plank-2");
+    expect(other.contentHash).not.toBe(built.contentHash);
+    expect(resolveSaveTarget([other], built)).toEqual({
+      targetId: "new-uuid",
+      shouldPersist: true,
+    });
   });
 });

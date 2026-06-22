@@ -117,6 +117,29 @@ export const EMPTY_FORM: ExerciseFormValues = {
   image: null,
 };
 
+/** Where to navigate after a "Save as new", and whether a save is even needed. */
+export interface SaveTarget {
+  /** The id of the exercise that will be shown — the new one, or its dedup twin. */
+  readonly targetId: string;
+  /** False when an identical exercise already exists (skip persisting a duplicate). */
+  readonly shouldPersist: boolean;
+}
+
+/**
+ * Resolve the post-save navigation target. Exercises dedup by content hash, so a
+ * freshly-built exercise that is byte-identical to one already in the merged
+ * catalog (a seed twin, or one the user already saved) would be deduped away — its
+ * minted id never appears in the catalog, leaving a dead "not found" page. So:
+ * if a twin exists, navigate to the TWIN's id and skip persisting a redundant
+ * device copy; otherwise persist and navigate to the new id.
+ */
+export function resolveSaveTarget(merged: readonly Exercise[], built: Exercise): SaveTarget {
+  const twin = merged.find((exercise) => exercise.contentHash === built.contentHash);
+  return twin === undefined
+    ? { targetId: built.id, shouldPersist: true }
+    : { targetId: twin.id, shouldPersist: false };
+}
+
 /**
  * Pick the first `image/*` item from a clipboard DataTransferItemList, or `null`
  * if there is none (e.g. plain text was pasted). PURE: reading the blob to a
