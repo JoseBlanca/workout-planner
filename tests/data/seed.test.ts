@@ -5,7 +5,7 @@
 // manually (boundary), but its parsing core is tested here.
 
 import { describe, expect, it } from "vitest";
-import { buildCatalog, parseSeedExercises } from "../../src/data/seed.ts";
+import { buildCatalog, parseSeedBlocks, parseSeedExercises } from "../../src/data/seed.ts";
 import { exerciseHash } from "../../src/domain/content-hash.ts";
 import type { Catalog } from "../../src/domain/merge.ts";
 import type { Exercise } from "../../src/domain/types.ts";
@@ -101,6 +101,8 @@ describe("parseSeedExercises", () => {
     expect(parsed.map((e) => e.name)).toEqual(["Good"]);
   });
 
+  // moved below: parseSeedBlocks tests appended at end of file
+
   it("carries optional fields through and ignores unknown ones", () => {
     const raw = [
       {
@@ -123,5 +125,119 @@ describe("parseSeedExercises", () => {
     expect(plank.defaultMetric).toEqual({ kind: "time", seconds: 30 });
     expect(plank.defaultSets).toBe(3);
     expect(plank.tags).toEqual(["core", "isometric"]);
+  });
+});
+
+describe("parseSeedBlocks", () => {
+  it("parses a well-formed block, stamping source=seed (hash normalized on merge)", () => {
+    const raw = [
+      {
+        id: "starter",
+        name: "Starter Circuit",
+        items: [
+          {
+            exerciseId: "push-up",
+            sets: 3,
+            metric: { kind: "reps", reps: 12 },
+            restSecondsBetweenSets: 60,
+          },
+        ],
+      },
+    ];
+    const parsed = parseSeedBlocks(raw);
+    expect(parsed).toHaveLength(1);
+    const block = first(parsed);
+    expect(block.id).toBe("starter");
+    expect(block.name).toBe("Starter Circuit");
+    expect(block.source).toBe("seed");
+    expect(block.items).toHaveLength(1);
+    expect(first(block.items).metric).toEqual({ kind: "reps", reps: 12 });
+  });
+
+  it("returns [] for non-array input (never throws)", () => {
+    expect(parseSeedBlocks({ not: "array" })).toEqual([]);
+    expect(parseSeedBlocks(null)).toEqual([]);
+    expect(parseSeedBlocks("nope")).toEqual([]);
+  });
+
+  it("skips malformed entries (missing name / id / no items)", () => {
+    const raw = [
+      {
+        id: "ok",
+        name: "Good",
+        items: [
+          {
+            exerciseId: "push-up",
+            sets: 3,
+            metric: { kind: "reps", reps: 10 },
+            restSecondsBetweenSets: 30,
+          },
+        ],
+      },
+      { id: "no-name", items: [] },
+      { name: "no-id" },
+      { id: "empty-items", name: "Empty", items: [] },
+      42,
+      null,
+    ];
+    expect(parseSeedBlocks(raw).map((b) => b.name)).toEqual(["Good"]);
+  });
+
+  it("skips items with a malformed metric", () => {
+    const raw = [
+      {
+        id: "mixed",
+        name: "Mixed",
+        items: [
+          {
+            exerciseId: "a",
+            sets: 3,
+            metric: { kind: "reps", reps: 10 },
+            restSecondsBetweenSets: 30,
+          },
+          { exerciseId: "b", sets: 3, metric: { kind: "bogus" }, restSecondsBetweenSets: 30 },
+        ],
+      },
+    ];
+    const block = first(parseSeedBlocks(raw));
+    expect(block.items.map((i) => i.exerciseId)).toEqual(["a"]);
+  });
+
+  it("drops a block whose every item is malformed (no valid items left)", () => {
+    const raw = [
+      {
+        id: "all-bad",
+        name: "All bad",
+        items: [{ exerciseId: "a", sets: 0, metric: { kind: "bogus" } }],
+      },
+    ];
+    expect(parseSeedBlocks(raw)).toEqual([]);
+  });
+});
+
+describe("buildCatalog with seed blocks", () => {
+  it("normalizes a seed block's hash against the merged exercise hashes", () => {
+    const ex = parseSeedExercises([{ id: "push-up", name: "Push-up", metricKind: "reps" }]);
+    const blocks = parseSeedBlocks([
+      {
+        id: "starter",
+        name: "Starter",
+        items: [
+          {
+            exerciseId: "push-up",
+            sets: 3,
+            metric: { kind: "reps", reps: 10 },
+            restSecondsBetweenSets: 30,
+          },
+        ],
+      },
+    ]);
+    const seed: Catalog = { exercises: ex, blocks, workouts: [] };
+    const merged = buildCatalog(seed, { exercises: [], blocks: [], workouts: [] });
+    expect(merged.blocks).toHaveLength(1);
+    const block = first(merged.blocks);
+    // a real, non-empty cyrb53 hash (not the placeholder/sentinel)
+    expect(block.contentHash).not.toBe("");
+    expect(block.contentHash).not.toBe("<<missing>>");
   });
 });

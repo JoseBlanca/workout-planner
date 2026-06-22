@@ -1,1 +1,44 @@
-[]
+[
+  {
+    "id": "full-body-starter",
+    "name": "Full-body Starter",
+    "items": [
+      {
+        "exerciseId": "push-up",
+        "sets": 3,
+        "metric": { "kind": "reps", "reps": 12 },
+        "restSecondsBetweenSets": 60
+      },
+      {
+        "exerciseId": "squat",
+        "sets": 3,
+        "metric": { "kind": "reps", "reps": 15 },
+        "restSecondsBetweenSets": 60
+      },
+      {
+        "exerciseId": "plank",
+        "sets": 3,
+        "metric": { "kind": "time", "seconds": 30 },
+        "restSecondsBetweenSets": 45
+      }
+    ]
+  },
+  {
+    "id": "core-finisher",
+    "name": "Core Finisher",
+    "items": [
+      {
+        "exerciseId": "mountain-climber",
+        "sets": 3,
+        "metric": { "kind": "time", "seconds": 40 },
+        "restSecondsBetweenSets": 30
+      },
+      {
+        "exerciseId": "plank",
+        "sets": 2,
+        "metric": { "kind": "time", "seconds": 45 },
+        "restSecondsBetweenSets": 30
+      }
+    ]
+  }
+]

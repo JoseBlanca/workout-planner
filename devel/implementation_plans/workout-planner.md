@@ -159,9 +159,21 @@ markdown, edit-as-new; seed exercises appear; removal guards references. `npm ru
 
 ---
 
-## M4 — Blocks (catalog + detail/editor)
+## M4 — Blocks (catalog + detail/editor) ✅ DONE
 
 **Goal:** compose reusable blocks from exercises.
+
+> **Status: complete** (branch `m4-blocks`, merged to `main`). 207 tests green; build green
+> (blocks.json emits/parses). Shipped `block-editor-helpers.ts` (buildBlock, defaultItemFor
+> prefill, bounds-safe reorder, integer-strict validateBlock, resolveBlockSaveTarget),
+> `block-filter.ts`, `block-references.ts`, `use-blocks.ts`, `BlockCatalog.tsx`, `BlockEditor.tsx`
+> (per-item sets/metric/rest with prefill+override, reorder, missing-ref placeholder; device
+> edit-in-place, seed Duplicate-to-edit), `data/seed.ts` block parsing + 2 seed blocks; wired
+> the block routes; ExerciseCatalog removal now guards block references (M3 deferral closed).
+> Review: 0 critical, 0 high; fixed 1 medium (non-integer sets/reps would break M6).
+> **Deferred:** editing a device block to be byte-identical to a *different* device block can
+> dedup it off a dead page (edge; needs a product decision); metric-kind change discards the
+> entered value + magic numbers; useBlocks re-merges each render (M8).
 
 Steps:
 1. `components/BlockCatalog.tsx` — list/search; add/open/remove; seed badge + **Duplicate**.

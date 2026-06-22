@@ -38,8 +38,9 @@ describe("App shell", () => {
   });
 
   it("renders a detail placeholder with the id", () => {
-    const el = mountAt("#/blocks/b1");
-    expect(el.querySelector("main h1")?.textContent).toBe("Block: b1");
+    // Blocks now render the real editor (M4); workouts remain a placeholder.
+    const el = mountAt("#/workouts/w1");
+    expect(el.querySelector("main h1")?.textContent).toBe("Workout: w1");
   });
 
   it("falls back to the default view for an unknown hash", () => {
