@@ -187,9 +187,22 @@ Steps:
 
 ---
 
-## M5 — Workouts (catalog + detail/editor)
+## M5 — Workouts (catalog + detail/editor) ✅ DONE
 
 **Goal:** assemble workouts from blocks with rest configuration.
+
+> **Status: complete** (branch `m5-workouts`, merged to `main`). 258 tests green; build green
+> (workouts.json emits/parses, refs resolve). Shipped `workout-editor-helpers.ts` (buildWorkout
+> with id+createdAt injected, createdAt excluded from hash, recursive workoutHash → block edits
+> propagate per §10[Q4]; bounds-safe reorderBlockRef; integer-strict validateWorkout;
+> resolveWorkoutSaveTarget), `workout-filter.ts`, `use-workouts.ts`, `WorkoutCatalog.tsx`
+> (+ Start run), `WorkoutEditor.tsx` (ordered blockRefs, two rest times, block→exercise
+> expansion, missing-block placeholder; device edit-in-place, seed Duplicate-to-edit);
+> `workoutsReferencing` guards block removal; seed workout added. Review: 0 critical, 0 high.
+> **Deferred to M8 (consolidated):** the "Duplicate twice → dead page" + "edit to a different
+> entity's exact content → dedup-off-dead-page" navigation edges span the exercise/block/workout
+> catalogs — fix duplicate naming (e.g. "(copy 2)") and post-save nav uniformly. Also memoize
+> the per-render `buildCatalog` in use-exercises/use-blocks/use-workouts.
 
 Steps:
 1. `components/WorkoutCatalog.tsx` — list/search; add/open/remove; seed badge + Duplicate;
