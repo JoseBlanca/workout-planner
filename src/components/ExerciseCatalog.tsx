@@ -7,7 +7,9 @@ import { type ReactNode, useState } from "react";
 import type { Exercise } from "../domain/types.ts";
 import { formatRoute } from "../lib/router.ts";
 import { storeApi } from "../lib/use-store.ts";
+import { blocksReferencing } from "./block-references.ts";
 import { allTags, filterExercises } from "./exercise-filter.ts";
+import { useBlocks } from "./use-blocks.ts";
 import { useExercises } from "./use-exercises.ts";
 
 /** The reserved exercise id that opens the editor in create mode. */
@@ -59,17 +61,26 @@ function ExerciseRow({ exercise, onRemove }: RowProps): ReactNode {
 
 export function ExerciseCatalog(): ReactNode {
   const { exercises, seedLoaded } = useExercises();
+  const { blocks } = useBlocks();
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
 
   const tags = allTags(exercises);
   const visible = filterExercises(exercises, query, tag);
 
-  // Removal safety: device items only; structured so M4 can add reference checks
-  // (warn / list affected blocks) before removing.
+  // Removal safety (spec §7.1): device items only. If any block (seed or device)
+  // still references this exercise, warn and list the affected blocks before
+  // removing; on removal those references become clearly-marked "missing"
+  // placeholders in the block editor rather than silently breaking.
   const handleRemove = (exercise: Exercise): void => {
-    const ok = window.confirm(`Remove "${exercise.name}"? This cannot be undone.`);
-    if (ok) {
+    const referencing = blocksReferencing(exercise.id, blocks);
+    const warning =
+      referencing.length === 0
+        ? `Remove "${exercise.name}"? This cannot be undone.`
+        : `"${exercise.name}" is used by ${referencing.length} block(s): ` +
+          `${referencing.map((b) => b.name).join(", ")}. ` +
+          "Those blocks will show a missing-exercise placeholder. Remove anyway?";
+    if (window.confirm(warning)) {
       removeDeviceExercise(exercise.id);
     }
   };

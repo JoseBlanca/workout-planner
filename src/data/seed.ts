@@ -13,14 +13,25 @@
 //    works), parses them, and NEVER throws — any fetch/parse failure yields an
 //    empty seed catalog so the app still runs on device data alone.
 //
-// Blocks/workouts seeds are empty stubs in M3; their templates land in M4/M5, so
-// parsing is intentionally minimal here (validated arrays, ignored if malformed).
+// Block seeds (M4): read-only template blocks shipped in `public/blocks.json`,
+// referencing seed exercise slugs. The JSON author writes content fields only; the
+// recursive `contentHash` is recomputed by the M1 merge against the merged exercise
+// hashes (so `parseSeedBlocks` leaves a placeholder and `buildCatalog` normalizes).
+// Workout seeds remain an empty stub until M5.
 
 import { exerciseHash } from "../domain/content-hash.ts";
 import { type Catalog, mergeCatalog } from "../domain/merge.ts";
-import type { Exercise, ExerciseImage, MetricKind, SetMetric } from "../domain/types.ts";
+import type {
+  Block,
+  BlockItem,
+  ContentHash,
+  Exercise,
+  ExerciseImage,
+  MetricKind,
+  SetMetric,
+} from "../domain/types.ts";
 
-const PLACEHOLDER_HASH = "" as Exercise["contentHash"];
+const PLACEHOLDER_HASH = "" as ContentHash;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -125,6 +136,84 @@ export function parseSeedExercises(raw: unknown): Exercise[] {
   return result;
 }
 
+/** Validate one raw block item; returns `null` if its shape/metric is malformed. */
+function toBlockItem(raw: unknown): BlockItem | null {
+  if (!isObject(raw)) {
+    return null;
+  }
+  const { exerciseId } = raw;
+  const sets = asNumber(raw.sets);
+  const metric = asSetMetric(raw.metric);
+  const rest = asNumber(raw.restSecondsBetweenSets);
+  if (
+    typeof exerciseId !== "string" ||
+    exerciseId === "" ||
+    sets === undefined ||
+    sets < 1 ||
+    metric === undefined ||
+    rest === undefined ||
+    rest < 0
+  ) {
+    return null;
+  }
+  return { exerciseId, sets, metric, restSecondsBetweenSets: rest };
+}
+
+/**
+ * Build one seed Block from a raw JSON record, or `null` if it lacks a usable
+ * `id`/`name` or has no valid items. Malformed items are skipped; a block whose
+ * items are all malformed is dropped. The `contentHash` is left as a placeholder
+ * — the merge recomputes it against the merged exercise hashes (recursive identity).
+ */
+function toSeedBlock(raw: unknown): Block | null {
+  if (!isObject(raw)) {
+    return null;
+  }
+  const { id, name, items } = raw;
+  if (typeof id !== "string" || id === "" || typeof name !== "string" || name === "") {
+    return null;
+  }
+  if (!Array.isArray(items)) {
+    return null;
+  }
+  const parsedItems: BlockItem[] = [];
+  for (const entry of items) {
+    const item = toBlockItem(entry);
+    if (item !== null) {
+      parsedItems.push(item);
+    }
+  }
+  if (parsedItems.length === 0) {
+    return null;
+  }
+  return {
+    id,
+    name,
+    items: parsedItems,
+    source: "seed",
+    contentHash: PLACEHOLDER_HASH,
+  };
+}
+
+/**
+ * Validate raw fetched JSON into seed Blocks. Non-array input yields `[]`; entries
+ * missing id/name/items or with no valid items are skipped. Each result is stamped
+ * `source: "seed"` with a placeholder hash (normalized on merge). Never throws.
+ */
+export function parseSeedBlocks(raw: unknown): Block[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const result: Block[] = [];
+  for (const entry of raw) {
+    const block = toSeedBlock(entry);
+    if (block !== null) {
+      result.push(block);
+    }
+  }
+  return result;
+}
+
 /**
  * Merge a seed catalog with the device catalog, deduping by content hash and
  * normalizing every entity's contentHash (M1 `mergeCatalog`). Pure: inputs are
@@ -153,14 +242,17 @@ async function fetchJson(path: string): Promise<unknown> {
 /**
  * Fetch the repo-shipped seed catalog. On ANY fetch/parse failure returns an
  * empty seed catalog (never throws) so the app still works on device data.
- * Blocks/workouts seeds are validated only as arrays in M3 (templates land later).
+ * Exercises and blocks (M4) are parsed and merged (their recursive hashes are
+ * recomputed in `buildCatalog`); workout seeds remain an empty stub until M5. The
+ * `blocks.json` fetch is tolerated independently so a missing/empty file is fine.
  */
 export async function loadSeed(): Promise<Catalog> {
   try {
     const rawExercises = await fetchJson("exercises/exercises.json");
+    const rawBlocks = await fetchJson("blocks.json").catch(() => []);
     return {
       exercises: parseSeedExercises(rawExercises),
-      blocks: [],
+      blocks: parseSeedBlocks(rawBlocks),
       workouts: [],
     };
   } catch {

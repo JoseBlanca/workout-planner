@@ -6,6 +6,8 @@
 import type { ReactNode } from "react";
 import { assertNever } from "../domain/types.ts";
 import { formatRoute, type Route, useRoute } from "../lib/router.ts";
+import { BlockCatalog } from "./BlockCatalog.tsx";
+import { BlockEditor } from "./BlockEditor.tsx";
 import { ExerciseCatalog } from "./ExerciseCatalog.tsx";
 import { ExerciseEditor } from "./ExerciseEditor.tsx";
 
@@ -41,9 +43,12 @@ function renderRoute(route: Route): ReactNode {
       // device ids are UUIDs, so they never collide with "new".
       return <ExerciseEditor id={route.id} />;
     case "blocks":
-      return <Placeholder title="Blocks" />;
+      // M4: the real block catalog.
+      return <BlockCatalog />;
     case "block-detail":
-      return <Placeholder title={`Block: ${route.id}`} />;
+      // M4: block detail + create/edit editor. The reserved id "new" (see
+      // BlockCatalog.NEW_BLOCK_ID) opens create mode; device ids are UUIDs.
+      return <BlockEditor id={route.id} />;
     case "workouts":
       return <Placeholder title="Workouts" />;
     case "workout-detail":
