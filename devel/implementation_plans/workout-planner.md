@@ -54,9 +54,20 @@ Steps:
 
 ---
 
-## M1 — Domain core: types, content hash, merge/dedup (pure, TDD)
+## M1 — Domain core: types, content hash, merge/dedup (pure, TDD) ✅ DONE
 
 **Goal:** the data model and identity rules as pure, fully-tested functions.
+
+> **Status: complete** (branch `m1-domain-core`, merged to `main`). 58 tests green.
+> Shipped `domain/types.ts` (branded `ContentHash`, `assertNever`), `lib/hash.ts`
+> (`cyrb53`, deterministic `canonicalize`, `toContentHash`), `domain/content-hash.ts`
+> (recursive exercise/block/workout hashes; missing refs → deterministic sentinel),
+> `domain/merge.ts` (bottom-up dedup with consistent reference remapping; re-import
+> is a no-op; unresolved refs reported). Review: 1 critical fixed (id-collision in
+> dedup corrupted child-hash lookups → data loss; now unique-id-on-add + hash
+> normalization, re-reviewed clean) + a related medium. Deferred (efficiency/style):
+> `mergeCatalog` does a final redundant re-merge to gather unresolved refs;
+> `MISSING_REF` cast accepted.
 
 Steps (each red→green→refactor):
 1. `domain/types.ts` — `MetricKind`, `SetMetric`, `ExerciseImage`, `Exercise`, `BlockItem`,
