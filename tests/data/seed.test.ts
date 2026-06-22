@@ -1,0 +1,127 @@
+// Tests for seed catalog assembly (spec §6, §6.1, §7.1). Pure logic only:
+// `buildCatalog` merges a seed + device catalog and normalizes hashes, and
+// `parseSeedExercises` turns raw fetched JSON into validated seed Exercises with
+// recomputed contentHashes. The async `loadSeed` fetch wrapper is verified
+// manually (boundary), but its parsing core is tested here.
+
+import { describe, expect, it } from "vitest";
+import { buildCatalog, parseSeedExercises } from "../../src/data/seed.ts";
+import { exerciseHash } from "../../src/domain/content-hash.ts";
+import type { Catalog } from "../../src/domain/merge.ts";
+import type { Exercise } from "../../src/domain/types.ts";
+import { first } from "../helpers.ts";
+
+const EMPTY: Catalog = { exercises: [], blocks: [], workouts: [] };
+
+function seedExercise(over: Partial<Exercise> = {}): Exercise {
+  const base: Exercise = {
+    id: "push-up",
+    name: "Push-up",
+    source: "seed",
+    contentHash: "stale" as Exercise["contentHash"],
+    ...over,
+  };
+  // normalize the hash to a real one so equality compares meaningfully
+  return { ...base, contentHash: exerciseHash(base) };
+}
+
+describe("buildCatalog", () => {
+  it("seed + empty device => the seed catalog", () => {
+    const seed: Catalog = { ...EMPTY, exercises: [seedExercise()] };
+    const result = buildCatalog(seed, EMPTY);
+    expect(result.exercises).toHaveLength(1);
+    expect(first(result.exercises).name).toBe("Push-up");
+    expect(first(result.exercises).source).toBe("seed");
+  });
+
+  it("normalizes a stale seed contentHash to the true hash", () => {
+    const exercise = seedExercise();
+    const stale: Exercise = { ...exercise, contentHash: "WRONG" as Exercise["contentHash"] };
+    const seed: Catalog = { ...EMPTY, exercises: [stale] };
+    const result = buildCatalog(seed, EMPTY);
+    expect(first(result.exercises).contentHash).toBe(exerciseHash(exercise));
+  });
+
+  it("dedups a device exercise identical in content to a seed one", () => {
+    const seed: Catalog = { ...EMPTY, exercises: [seedExercise()] };
+    const device: Catalog = {
+      ...EMPTY,
+      exercises: [seedExercise({ id: "dev-1", source: "device" })],
+    };
+    const result = buildCatalog(seed, device);
+    expect(result.exercises).toHaveLength(1);
+    // seed wins (it is merged first)
+    expect(first(result.exercises).source).toBe("seed");
+  });
+
+  it("keeps a device-only exercise that differs in content", () => {
+    const seed: Catalog = { ...EMPTY, exercises: [seedExercise()] };
+    const device: Catalog = {
+      ...EMPTY,
+      exercises: [seedExercise({ id: "dev-1", name: "Plank", source: "device" })],
+    };
+    const result = buildCatalog(seed, device);
+    expect(result.exercises).toHaveLength(2);
+    const names = result.exercises.map((e) => e.name).sort();
+    expect(names).toEqual(["Plank", "Push-up"]);
+  });
+});
+
+describe("parseSeedExercises", () => {
+  it("parses a well-formed array, stamping source=seed and a fresh hash", () => {
+    const raw = [
+      { id: "plank", name: "Plank", metricKind: "time", text: "Hold." },
+      { id: "push-up", name: "Push-up", metricKind: "reps" },
+    ];
+    const parsed = parseSeedExercises(raw);
+    expect(parsed).toHaveLength(2);
+    const plank = first(parsed);
+    expect(plank.source).toBe("seed");
+    expect(plank.id).toBe("plank");
+    expect(plank.contentHash).toBe(
+      exerciseHash({ ...plank, contentHash: "x" as Exercise["contentHash"] }),
+    );
+  });
+
+  it("returns [] for non-array input (never throws)", () => {
+    expect(parseSeedExercises({ not: "an array" })).toEqual([]);
+    expect(parseSeedExercises(null)).toEqual([]);
+    expect(parseSeedExercises("nope")).toEqual([]);
+  });
+
+  it("skips malformed entries (missing name / not an object)", () => {
+    const raw = [
+      { id: "ok", name: "Good" },
+      { id: "bad-no-name" },
+      42,
+      null,
+      { id: "bad-empty-name", name: "" },
+    ];
+    const parsed = parseSeedExercises(raw);
+    expect(parsed.map((e) => e.name)).toEqual(["Good"]);
+  });
+
+  it("carries optional fields through and ignores unknown ones", () => {
+    const raw = [
+      {
+        id: "plank",
+        name: "Plank",
+        text: "Hold steady.",
+        image: { kind: "repo", path: "exercises/images/plank.svg" },
+        metricKind: "time",
+        defaultMetric: { kind: "time", seconds: 30 },
+        defaultSets: 3,
+        defaultRestSeconds: 30,
+        tags: ["core", "isometric"],
+        bogus: "ignored",
+      },
+    ];
+    const plank = first(parseSeedExercises(raw));
+    expect(plank.text).toBe("Hold steady.");
+    expect(plank.image).toEqual({ kind: "repo", path: "exercises/images/plank.svg" });
+    expect(plank.metricKind).toBe("time");
+    expect(plank.defaultMetric).toEqual({ kind: "time", seconds: 30 });
+    expect(plank.defaultSets).toBe(3);
+    expect(plank.tags).toEqual(["core", "isometric"]);
+  });
+});

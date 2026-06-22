@@ -28,3 +28,165 @@ body {
 .app-shell__note {
   color: var(--color-muted);
 }
+
+.app-shell__nav {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--color-surface);
+  padding-bottom: 0.75rem;
+}
+
+.app-shell__nav nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.app-shell__nav a,
+a.button {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+a.button,
+button {
+  cursor: pointer;
+}
+
+button,
+a.button {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-accent);
+  border-radius: 0.375rem;
+  padding: 0.4rem 0.8rem;
+  font: inherit;
+}
+
+.exercise-catalog__head,
+.exercise-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.exercise-catalog__controls {
+  display: flex;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.exercise-catalog__controls input[type="search"] {
+  flex: 1;
+}
+
+.exercise-catalog__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.exercise-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--color-surface);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.exercise-row__open {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.exercise-row__thumb {
+  width: 56px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 0.25rem;
+  background: var(--color-bg);
+}
+
+.exercise-row__name {
+  font-weight: 600;
+}
+
+.badge {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}
+
+.badge--seed {
+  background: #2a3d2a;
+  color: #9fe0a0;
+}
+
+.badge--device {
+  background: #2a3145;
+  color: #9dc4ff;
+}
+
+.exercise-editor__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.exercise-editor__form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--color-muted);
+}
+
+.exercise-editor__form input,
+.exercise-editor__form textarea,
+.exercise-editor__form select {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid #2a3145;
+  border-radius: 0.375rem;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.exercise-editor__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+}
+
+.exercise-editor__preview {
+  border: 1px dashed #2a3145;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.exercise-editor__image img,
+.exercise-editor__preview img {
+  max-width: 100%;
+}
+
+.exercise-editor__error {
+  color: #ff8585;
+}
+
+@media (max-width: 480px) {
+  .exercise-catalog__controls {
+    flex-direction: column;
+  }
+}

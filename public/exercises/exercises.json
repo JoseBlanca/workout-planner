@@ -1,0 +1,46 @@
+[
+  {
+    "id": "push-up",
+    "name": "Push-up",
+    "text": "Start in a high plank with hands a little wider than your shoulders.\n\n- Keep your **core** tight and body in a straight line.\n- Lower until your chest nearly touches the floor.\n- Push back up to the start.\n\nKeep a steady tempo and breathe out on the way up. See [proper form](https://en.wikipedia.org/wiki/Push-up).",
+    "image": { "kind": "repo", "path": "exercises/images/push-up.svg" },
+    "metricKind": "reps",
+    "defaultMetric": { "kind": "reps", "reps": 12 },
+    "defaultSets": 3,
+    "defaultRestSeconds": 60,
+    "tags": ["chest", "upper-body", "bodyweight"]
+  },
+  {
+    "id": "plank",
+    "name": "Plank",
+    "text": "A core *isometric* hold.\n\n1. Rest on your forearms and toes.\n2. Keep your back flat and hips level.\n3. Hold without letting your hips sag.\n\nBreathe steadily for the whole `duration`.",
+    "image": { "kind": "repo", "path": "exercises/images/plank.svg" },
+    "metricKind": "time",
+    "defaultMetric": { "kind": "time", "seconds": 30 },
+    "defaultSets": 3,
+    "defaultRestSeconds": 45,
+    "tags": ["core", "isometric", "bodyweight"]
+  },
+  {
+    "id": "squat",
+    "name": "Bodyweight Squat",
+    "text": "A foundational lower-body movement.\n\n- Stand with feet shoulder-width apart.\n- Sit your hips **back and down** until your thighs are parallel to the floor.\n- Drive through your heels to stand back up.",
+    "image": { "kind": "repo", "path": "exercises/images/squat.svg" },
+    "metricKind": "reps",
+    "defaultMetric": { "kind": "reps", "reps": 15 },
+    "defaultSets": 3,
+    "defaultRestSeconds": 60,
+    "tags": ["legs", "lower-body", "bodyweight"]
+  },
+  {
+    "id": "mountain-climber",
+    "name": "Mountain Climber",
+    "text": "A dynamic full-body *cardio* move.\n\nFrom a high plank, drive your knees toward your chest one at a time, **quickly** and with control.",
+    "image": { "kind": "repo", "path": "exercises/images/mountain-climber.svg" },
+    "metricKind": "time",
+    "defaultMetric": { "kind": "time", "seconds": 40 },
+    "defaultSets": 3,
+    "defaultRestSeconds": 30,
+    "tags": ["cardio", "core", "bodyweight"]
+  }
+]
