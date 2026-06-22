@@ -353,3 +353,190 @@ describe("round-trip", () => {
     expect(result.unresolved).toHaveLength(0);
   });
 });
+
+// --- import enforces the integer/positive invariant (M4 parity) ----------
+// A hand-edited file (the stated §6.1 use case) must not inject sets/reps/seconds
+// the editor forbids; otherwise the run view shows "Set 2 of 2.5" / "-3 reps".
+
+describe("parseImport — numeric invariants", () => {
+  const envelope = (exercises: unknown[], blocks: unknown[], workouts: unknown[] = []): string =>
+    JSON.stringify({ schemaVersion: EXPORT_SCHEMA_VERSION, exercises, blocks, workouts });
+
+  it("drops a block item with non-integer sets (and the block, if it has no valid item)", () => {
+    const text = envelope(
+      [{ id: "e1", name: "Push" }],
+      [
+        {
+          id: "b1",
+          name: "B",
+          items: [
+            {
+              exerciseId: "e1",
+              sets: 2.5,
+              metric: { kind: "reps", reps: 10 },
+              restSecondsBetweenSets: 0,
+            },
+          ],
+        },
+      ],
+    );
+    const r = parseImport(text);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.catalog.blocks).toHaveLength(0);
+    }
+  });
+
+  it("drops a block item with a negative/zero reps metric", () => {
+    const text = envelope(
+      [{ id: "e1", name: "Push" }],
+      [
+        {
+          id: "b1",
+          name: "B",
+          items: [
+            {
+              exerciseId: "e1",
+              sets: 3,
+              metric: { kind: "reps", reps: -3 },
+              restSecondsBetweenSets: 0,
+            },
+            {
+              exerciseId: "e1",
+              sets: 2,
+              metric: { kind: "time", seconds: 30.5 },
+              restSecondsBetweenSets: 0,
+            },
+            {
+              exerciseId: "e1",
+              sets: 3,
+              metric: { kind: "reps", reps: 12 },
+              restSecondsBetweenSets: 15,
+            },
+          ],
+        },
+      ],
+    );
+    const r = parseImport(text);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      // only the one valid item survives
+      expect(r.catalog.blocks).toHaveLength(1);
+      expect(at(r.catalog.blocks, 0).items).toHaveLength(1);
+    }
+  });
+
+  it("drops invalid exercise number defaults instead of importing them", () => {
+    const text = envelope(
+      [{ id: "e1", name: "Push", defaultSets: 2.5, defaultRestSeconds: -1 }],
+      [],
+    );
+    const r = parseImport(text);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      const ex = first(r.catalog.exercises);
+      expect(ex.defaultSets).toBeUndefined();
+      expect(ex.defaultRestSeconds).toBeUndefined();
+    }
+  });
+
+  it("drops a block item with a negative rest", () => {
+    const text = envelope(
+      [{ id: "e1", name: "Push" }],
+      [
+        {
+          id: "b1",
+          name: "B",
+          items: [
+            {
+              exerciseId: "e1",
+              sets: 3,
+              metric: { kind: "reps", reps: 10 },
+              restSecondsBetweenSets: -5,
+            },
+          ],
+        },
+      ],
+    );
+    const r = parseImport(text);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.catalog.blocks).toHaveLength(0);
+    }
+  });
+});
+
+// --- round-trip with REAL app builders (the load-bearing dedup contract) -
+// The export keeps each entity's stored contentHash; parseImport recomputes it.
+// Dedup only fires if those match. This test builds entities with the SAME
+// builders the app uses (not the local fixtures), so a future divergence in how
+// buildExercise/buildBlock/buildWorkout handle fields would break this test
+// rather than silently duplicating data on every import.
+
+describe("round-trip with real app builders is a no-op", () => {
+  it("dedups exercises, blocks and workouts built via the editor helpers", async () => {
+    const { buildExercise, EMPTY_FORM } = await import(
+      "../../src/components/exercise-editor-helpers.ts"
+    );
+    const { buildBlock } = await import("../../src/components/block-editor-helpers.ts");
+    const { buildWorkout } = await import("../../src/components/workout-editor-helpers.ts");
+
+    const ex = buildExercise(
+      {
+        ...EMPTY_FORM,
+        name: "Push-up",
+        text: "**down** then up",
+        metricKind: "reps",
+        metricValue: "12",
+      },
+      "ex-id",
+    );
+    const exHashById = new Map([[ex.id, ex.contentHash]]);
+    const blk = buildBlock(
+      {
+        name: "Upper",
+        items: [
+          {
+            exerciseId: ex.id,
+            sets: 3,
+            metric: { kind: "reps", reps: 12 },
+            restSecondsBetweenSets: 30,
+          },
+        ],
+      },
+      "blk-id",
+      exHashById,
+    );
+    const blkHashById = new Map([[blk.id, blk.contentHash]]);
+    const wk = buildWorkout(
+      {
+        name: "Day 1",
+        blockRefs: [blk.id],
+        restSecondsBetweenExercises: 20,
+        restSecondsBetweenBlocks: 60,
+      },
+      "wk-id",
+      blkHashById,
+      "2026-06-22T00:00:00.000Z",
+    );
+
+    const device: Catalog = { exercises: [ex], blocks: [blk], workouts: [wk] };
+
+    // export -> serialize -> parse -> apply back into the SAME store
+    const text = serializeExport(buildExport(device, "2026-06-22T00:00:00.000Z"));
+    const parsed = parseImport(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    const result = applyImport(device, parsed.catalog);
+
+    expect(result.exercises).toEqual({ added: 0, deduped: 1 });
+    expect(result.blocks).toEqual({ added: 0, deduped: 1 });
+    expect(result.workouts).toEqual({ added: 0, deduped: 1 });
+    expect(result.catalog.exercises).toHaveLength(1);
+    expect(result.catalog.blocks).toHaveLength(1);
+    expect(result.catalog.workouts).toHaveLength(1);
+    expect(result.unresolved).toHaveLength(0);
+  });
+});

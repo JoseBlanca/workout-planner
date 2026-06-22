@@ -120,8 +120,30 @@ function asTags(value: unknown): readonly string[] | undefined {
   return tags.length > 0 ? tags : undefined;
 }
 
-function asNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+/** A positive integer count (sets / reps), else undefined. */
+function asCount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : undefined;
+}
+
+/** A non-negative integer number of seconds (rest), else undefined. */
+function asNonNegativeInt(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
+/**
+ * A SetMetric with a valid INTEGER value (reps ≥ 1 or seconds ≥ 1), else undefined.
+ * Mirrors the M4 editor invariant so a hand-edited import cannot inject fractional
+ * or non-positive metrics that would mis-drive the run expansion (M6).
+ */
+function asValidSetMetric(value: unknown): SetMetric | undefined {
+  const metric = asSetMetric(value);
+  if (metric === undefined) {
+    return undefined;
+  }
+  if (metric.kind === "reps") {
+    return Number.isInteger(metric.reps) && metric.reps >= 1 ? metric : undefined;
+  }
+  return Number.isInteger(metric.seconds) && metric.seconds >= 1 ? metric : undefined;
 }
 
 const PLACEHOLDER_HASH = "" as ContentHash;
@@ -143,9 +165,11 @@ function toImportExercise(raw: unknown): Exercise | null {
   const text = typeof raw.text === "string" ? raw.text : undefined;
   const image = asImage(raw.image);
   const metricKind = asMetricKind(raw.metricKind);
-  const defaultMetric = asSetMetric(raw.defaultMetric);
-  const defaultSets = asNumber(raw.defaultSets);
-  const defaultRestSeconds = asNumber(raw.defaultRestSeconds);
+  // Defaults are template prefills, but still enforce the integer/positive
+  // invariant: an invalid one is dropped (treated as absent) rather than imported.
+  const defaultMetric = asValidSetMetric(raw.defaultMetric);
+  const defaultSets = asCount(raw.defaultSets);
+  const defaultRestSeconds = asNonNegativeInt(raw.defaultRestSeconds);
   const tags = asTags(raw.tags);
 
   const draft: Exercise = {
@@ -170,17 +194,19 @@ function toImportBlockItem(raw: unknown): BlockItem | null {
     return null;
   }
   const { exerciseId } = raw;
-  const sets = asNumber(raw.sets);
-  const metric = asSetMetric(raw.metric);
-  const rest = asNumber(raw.restSecondsBetweenSets);
+  // Enforce the same integer/positive invariant the M4 editor requires, so a
+  // hand-edited file can't inject 2.5 sets or negative reps (would break M6 run
+  // expansion). An item that violates it is dropped (and a block with no valid
+  // item is dropped by the caller).
+  const sets = asCount(raw.sets);
+  const metric = asValidSetMetric(raw.metric);
+  const rest = asNonNegativeInt(raw.restSecondsBetweenSets);
   if (
     typeof exerciseId !== "string" ||
     exerciseId === "" ||
     sets === undefined ||
-    sets < 1 ||
     metric === undefined ||
-    rest === undefined ||
-    rest < 0
+    rest === undefined
   ) {
     return null;
   }
@@ -240,15 +266,16 @@ function toImportWorkout(raw: unknown): Workout | null {
   if (refs.length === 0) {
     return null;
   }
-  const restExercises = asNumber(raw.restSecondsBetweenExercises) ?? 0;
-  const restBlocks = asNumber(raw.restSecondsBetweenBlocks) ?? 0;
+  // Rest times must be whole seconds ≥ 0; an invalid/fractional value defaults to 0.
+  const restExercises = asNonNegativeInt(raw.restSecondsBetweenExercises) ?? 0;
+  const restBlocks = asNonNegativeInt(raw.restSecondsBetweenBlocks) ?? 0;
   const createdAt = typeof raw.createdAt === "string" ? raw.createdAt : IMPORT_WORKOUT_CREATED_AT;
   return {
     id,
     name,
     blockRefs: refs,
-    restSecondsBetweenExercises: restExercises < 0 ? 0 : restExercises,
-    restSecondsBetweenBlocks: restBlocks < 0 ? 0 : restBlocks,
+    restSecondsBetweenExercises: restExercises,
+    restSecondsBetweenBlocks: restBlocks,
     createdAt,
     source: "device",
     contentHash: PLACEHOLDER_HASH,
