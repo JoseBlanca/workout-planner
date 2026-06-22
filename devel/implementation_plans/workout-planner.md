@@ -24,9 +24,15 @@ workouts can be created, so it is milestone 6.
 
 ---
 
-## M0 — Scaffold, tooling & deployment
+## M0 — Scaffold, tooling & deployment ✅ DONE
 
 **Goal:** a strict, tested, deployable empty app.
+
+> **Status: complete** (branch `m0-scaffold`, merged to `main`). `npm run check` green;
+> `npm run build` emits `dist/` with `/workout-planner/` base; CI deploy workflow committed
+> (runs the quality gate before build). Review: 0 critical / 0 high; 2 medium (CI gate +
+> concurrency) fixed; 3 low deferred (Node `engines` field, `#app` missing no-op, smoke test
+> asserts on config strings only).
 
 Steps:
 1. Scaffold Vite + React 19 + TS (`react-ts` template) in the repo; remove boilerplate.
