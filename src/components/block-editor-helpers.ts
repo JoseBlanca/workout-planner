@@ -83,14 +83,21 @@ export type ValidationResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly error: string };
 
-/** True if the metric carries a usable value (reps ≥ 1 or seconds ≥ 1). */
+/**
+ * True if the metric carries a usable value: a positive INTEGER count of reps, or
+ * a positive integer number of seconds. Fractional reps/seconds are meaningless
+ * here and would mis-drive the run expansion (M6), so they are rejected.
+ */
 function isValidMetric(metric: SetMetric): boolean {
-  return metric.kind === "reps" ? metric.reps >= 1 : metric.seconds >= 1;
+  return metric.kind === "reps"
+    ? Number.isInteger(metric.reps) && metric.reps >= 1
+    : Number.isInteger(metric.seconds) && metric.seconds >= 1;
 }
 
 /**
  * Validate the block form: a non-blank name, at least one item, and each item with
- * sets ≥ 1, a valid metric (reps ≥ 1 or seconds ≥ 1) and rest ≥ 0 (spec §5, §7.3).
+ * an integer sets ≥ 1, a valid integer metric (reps ≥ 1 or seconds ≥ 1) and an
+ * integer rest ≥ 0 (spec §5, §7.3). Counts and seconds must be whole numbers.
  */
 export function validateBlock(form: BlockFormValues): ValidationResult {
   if (form.name.trim() === "") {
@@ -100,14 +107,14 @@ export function validateBlock(form: BlockFormValues): ValidationResult {
     return { ok: false, error: "Add at least one exercise." };
   }
   for (const item of form.items) {
-    if (!Number.isFinite(item.sets) || item.sets < 1) {
-      return { ok: false, error: "Each item needs at least 1 set." };
+    if (!Number.isInteger(item.sets) || item.sets < 1) {
+      return { ok: false, error: "Each item needs a whole number of sets (≥ 1)." };
     }
     if (!isValidMetric(item.metric)) {
-      return { ok: false, error: "Each item needs reps ≥ 1 or time ≥ 1 second." };
+      return { ok: false, error: "Each item needs whole reps ≥ 1 or whole seconds ≥ 1." };
     }
-    if (!Number.isFinite(item.restSecondsBetweenSets) || item.restSecondsBetweenSets < 0) {
-      return { ok: false, error: "Rest between sets cannot be negative." };
+    if (!Number.isInteger(item.restSecondsBetweenSets) || item.restSecondsBetweenSets < 0) {
+      return { ok: false, error: "Rest between sets must be a whole number of seconds (≥ 0)." };
     }
   }
   return { ok: true };

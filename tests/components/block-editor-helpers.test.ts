@@ -174,6 +174,28 @@ describe("validateBlock", () => {
   it("accepts zero rest", () => {
     expect(validateBlock({ ...ok, items: [repsItem("a", 10, 3, 0)] }).ok).toBe(true);
   });
+
+  it("rejects non-integer sets (2.5 sets is meaningless and breaks run expansion)", () => {
+    expect(validateBlock({ ...ok, items: [repsItem("a", 10, 2.5)] }).ok).toBe(false);
+  });
+
+  it("rejects non-integer reps", () => {
+    expect(validateBlock({ ...ok, items: [repsItem("a", 10.5)] }).ok).toBe(false);
+  });
+
+  it("rejects non-integer time seconds", () => {
+    const item: BlockItem = {
+      exerciseId: "a",
+      sets: 3,
+      metric: { kind: "time", seconds: 30.5 },
+      restSecondsBetweenSets: 30,
+    };
+    expect(validateBlock({ ...ok, items: [item] }).ok).toBe(false);
+  });
+
+  it("rejects non-integer rest", () => {
+    expect(validateBlock({ ...ok, items: [repsItem("a", 10, 3, 15.5)] }).ok).toBe(false);
+  });
 });
 
 describe("buildBlock", () => {
