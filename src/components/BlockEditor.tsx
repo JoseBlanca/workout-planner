@@ -31,6 +31,7 @@ import {
   resolveBlockSaveTarget,
   validateBlock,
 } from "./block-editor-helpers.ts";
+import { uniqueCopyName } from "./duplicate-name.ts";
 import { useBlocks } from "./use-blocks.ts";
 
 function navigateTo(id: string): void {
@@ -52,7 +53,7 @@ export function BlockEditor({ id }: EditorProps): ReactNode {
   const source = isCreate ? undefined : blocks.find((b) => b.id === id);
 
   if (source !== undefined && source.source === "seed") {
-    return <SeedBlockView block={source} exercises={exercises} />;
+    return <SeedBlockView block={source} blocks={blocks} exercises={exercises} />;
   }
 
   const initial = source === undefined ? EMPTY_BLOCK_FORM : formFromBlock(source);
@@ -75,19 +76,27 @@ export function BlockEditor({ id }: EditorProps): ReactNode {
 
 interface SeedViewProps {
   readonly block: Block;
+  /** The merged block catalog, so the copy name is uniquified against all blocks. */
+  readonly blocks: readonly Block[];
   readonly exercises: readonly Exercise[];
 }
 
-function SeedBlockView({ block, exercises }: SeedViewProps): ReactNode {
+function SeedBlockView({ block, blocks, exercises }: SeedViewProps): ReactNode {
   const handleDuplicate = (): void => {
     // A pristine duplicate would be byte-identical to the seed (same content hash)
     // and so dedup away on the next merge, leaving the minted id on a dead page. A
-    // distinguishing name suffix makes the copy genuinely new, editable, and
-    // persistable (mirrors BlockCatalog's Duplicate).
+    // uniquified "(copy …)" name makes the copy genuinely new — and distinct from any
+    // prior copy — so it is editable and persistable (mirrors BlockCatalog's Duplicate).
     const newId = crypto.randomUUID();
     const form = formFromBlock(block);
     const built = buildBlock(
-      { ...form, name: `${form.name} (copy)` },
+      {
+        ...form,
+        name: uniqueCopyName(
+          form.name,
+          blocks.map((b) => b.name),
+        ),
+      },
       newId,
       exerciseHashLookup(exercises),
     );

@@ -26,6 +26,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import type { Block, ContentHash, Exercise, Workout } from "../domain/types.ts";
 import { formatRoute } from "../lib/router.ts";
 import { storeApi } from "../lib/use-store.ts";
+import { uniqueCopyName } from "./duplicate-name.ts";
 import { useWorkouts } from "./use-workouts.ts";
 import { NEW_WORKOUT_ID } from "./WorkoutCatalog.tsx";
 import {
@@ -59,7 +60,9 @@ export function WorkoutEditor({ id }: EditorProps): ReactNode {
   const source = isCreate ? undefined : workouts.find((w) => w.id === id);
 
   if (source !== undefined && source.source === "seed") {
-    return <SeedWorkoutView workout={source} blocks={blocks} exercises={exercises} />;
+    return (
+      <SeedWorkoutView workout={source} workouts={workouts} blocks={blocks} exercises={exercises} />
+    );
   }
 
   const initial = source === undefined ? EMPTY_WORKOUT_FORM : formFromWorkout(source);
@@ -123,20 +126,28 @@ function BlockSummary({ blockId, blocks, exercises }: BlockSummaryProps): ReactN
 
 interface SeedViewProps {
   readonly workout: Workout;
+  /** The merged workout catalog, so the copy name is uniquified against all workouts. */
+  readonly workouts: readonly Workout[];
   readonly blocks: readonly Block[];
   readonly exercises: readonly Exercise[];
 }
 
-function SeedWorkoutView({ workout, blocks, exercises }: SeedViewProps): ReactNode {
+function SeedWorkoutView({ workout, workouts, blocks, exercises }: SeedViewProps): ReactNode {
   const handleDuplicate = (): void => {
     // A pristine duplicate would be content-identical to the seed (same content
     // hash) and so dedup away on the next merge, leaving the minted id on a dead
-    // page. A distinguishing name suffix makes the copy genuinely new, editable and
-    // persistable (mirrors WorkoutCatalog's Duplicate).
+    // page. A uniquified "(copy …)" name makes the copy genuinely new — and distinct
+    // from any prior copy — so it is editable and persistable (mirrors WorkoutCatalog).
     const newId = crypto.randomUUID();
     const form = formFromWorkout(workout);
     const built = buildWorkout(
-      { ...form, name: `${form.name} (copy)` },
+      {
+        ...form,
+        name: uniqueCopyName(
+          form.name,
+          workouts.map((w) => w.name),
+        ),
+      },
       newId,
       blockHashLookup(blocks),
       new Date().toISOString(),

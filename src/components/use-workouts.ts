@@ -7,7 +7,7 @@
 // entity's recursive content hash so workouts reference final block ids and the
 // workout hashes resolve recursively through the blocks' content hashes.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { buildCatalog, loadSeed } from "../data/seed.ts";
 import type { Catalog } from "../domain/merge.ts";
 import type { Block, Exercise, Workout } from "../domain/types.ts";
@@ -41,12 +41,18 @@ export function useWorkouts(): WorkoutsView {
     };
   }, []);
 
-  const deviceCatalog: Catalog = {
-    exercises: device.exercises,
-    blocks: device.blocks,
-    workouts: device.workouts,
-  };
-  const merged = buildCatalog(seed, deviceCatalog);
+  // Memoize the merge (see use-exercises.ts): `device` is a referentially stable
+  // store snapshot and `seed` is loaded once, so the catalog is rebuilt only when
+  // device data or the seed actually change, not on every render.
+  const merged = useMemo(
+    () =>
+      buildCatalog(seed, {
+        exercises: device.exercises,
+        blocks: device.blocks,
+        workouts: device.workouts,
+      }),
+    [seed, device],
+  );
   return {
     workouts: merged.workouts,
     blocks: merged.blocks,

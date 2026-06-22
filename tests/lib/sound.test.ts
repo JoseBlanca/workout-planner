@@ -2,10 +2,13 @@
 // absent (the node test env has neither). Real audio/vibration is verified manually.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { playBeep, playEndCue, vibrate } from "../../src/lib/sound.ts";
+import { __resetAudioForTest, playBeep, playEndCue, vibrate } from "../../src/lib/sound.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  // The cue uses a shared, lazily-created AudioContext; reset it between tests so a
+  // stubbed constructor is picked up freshly each time.
+  __resetAudioForTest();
 });
 
 describe("playBeep", () => {
@@ -13,7 +16,7 @@ describe("playBeep", () => {
     expect(() => playBeep()).not.toThrow();
   });
 
-  it("does not throw and creates an oscillator when AudioContext is present", () => {
+  it("plays a two-note chime when AudioContext is present", () => {
     const start = vi.fn();
     const stop = vi.fn();
     const setValueAtTime = vi.fn();
@@ -27,8 +30,12 @@ describe("playBeep", () => {
     class FakeCtx {
       currentTime = 0;
       destination = {};
+      state = "running";
       constructor() {
         created();
+      }
+      resume() {
+        return Promise.resolve();
       }
       createOscillator() {
         return {
@@ -53,8 +60,48 @@ describe("playBeep", () => {
     vi.stubGlobal("AudioContext", FakeCtx);
     expect(() => playBeep()).not.toThrow();
     expect(created).toHaveBeenCalledTimes(1);
-    expect(start).toHaveBeenCalledTimes(1);
-    expect(stop).toHaveBeenCalledTimes(1);
+    // The cue is two notes (a rising fifth): two oscillators started and stopped.
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("reuses the shared AudioContext across repeated cues", () => {
+    const created = vi.fn();
+    const node: { connect: (target: unknown) => unknown } = { connect: vi.fn(() => node) };
+    class FakeCtx {
+      currentTime = 0;
+      destination = {};
+      state = "running";
+      constructor() {
+        created();
+      }
+      resume() {
+        return Promise.resolve();
+      }
+      createOscillator() {
+        return {
+          type: "sine",
+          frequency: { value: 0 },
+          connect: node.connect,
+          start: vi.fn(),
+          stop: vi.fn(),
+          onended: null,
+        };
+      }
+      createGain() {
+        return {
+          gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+          connect: node.connect,
+        };
+      }
+      close() {
+        return Promise.resolve();
+      }
+    }
+    vi.stubGlobal("AudioContext", FakeCtx);
+    playBeep();
+    playBeep();
+    expect(created).toHaveBeenCalledTimes(1);
   });
 });
 

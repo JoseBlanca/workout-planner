@@ -3,7 +3,7 @@
 // M2 ships EMPTY placeholder views for every route; the real catalogs, editors and
 // run view land in M3+. Components stay thin — routing logic is in `lib/router.ts`.
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { assertNever } from "../domain/types.ts";
 import { formatRoute, type Route, useRoute } from "../lib/router.ts";
 import { BlockCatalog } from "./BlockCatalog.tsx";
@@ -26,6 +26,42 @@ const NAV_LINKS: readonly NavLink[] = [
   { route: { kind: "workouts" }, label: "Workouts" },
   { route: { kind: "settings" }, label: "Settings" },
 ];
+
+/** A human page title for the route (used for `document.title`, a real a11y win). */
+function titleForRoute(route: Route): string {
+  switch (route.kind) {
+    case "exercises":
+    case "exercise-detail":
+      return "Exercises";
+    case "blocks":
+    case "block-detail":
+      return "Blocks";
+    case "workouts":
+    case "workout-detail":
+      return "Workouts";
+    case "run":
+      return "Run";
+    case "settings":
+      return "Settings";
+    default:
+      return assertNever(route);
+  }
+}
+
+/** The top-level section a route belongs to (so the nav can mark the current tab). */
+function sectionOfRoute(route: Route): Route["kind"] {
+  switch (route.kind) {
+    case "exercise-detail":
+      return "exercises";
+    case "block-detail":
+      return "blocks";
+    case "workout-detail":
+    case "run":
+      return "workouts";
+    default:
+      return route.kind;
+  }
+}
 
 function renderRoute(route: Route): ReactNode {
   switch (route.kind) {
@@ -64,16 +100,39 @@ function renderRoute(route: Route): ReactNode {
 
 export function App(): ReactNode {
   const route = useRoute();
+
+  // Keep the document title in sync with the route — a meaningful title is a real,
+  // common a11y win (screen-reader/tab/history orientation).
+  useEffect(() => {
+    document.title = `${titleForRoute(route)} · Workout Planner`;
+  }, [route]);
+
+  const section = sectionOfRoute(route);
+
   return (
     <div className="app-shell">
       <header className="app-shell__nav">
-        <strong className="app-shell__brand">Workout Planner</strong>
-        <nav>
-          {NAV_LINKS.map((link) => (
-            <a key={link.label} href={formatRoute(link.route)}>
-              {link.label}
-            </a>
-          ))}
+        <a className="app-shell__brand" href={formatRoute({ kind: "exercises" })}>
+          Workout Planner
+        </a>
+        <nav aria-label="Primary">
+          {NAV_LINKS.map((link) => {
+            const current = link.route.kind === section;
+            return (
+              <a
+                key={link.label}
+                href={formatRoute(link.route)}
+                aria-current={current ? "page" : undefined}
+                className={
+                  current
+                    ? "app-shell__nav-link app-shell__nav-link--current"
+                    : "app-shell__nav-link"
+                }
+              >
+                {link.label}
+              </a>
+            );
+          })}
         </nav>
       </header>
       <main>{renderRoute(route)}</main>

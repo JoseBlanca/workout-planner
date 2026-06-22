@@ -11,6 +11,8 @@ import { formatRoute } from "../lib/router.ts";
 import { storeApi } from "../lib/use-store.ts";
 import { filterBlocks } from "./block-filter.ts";
 import { workoutsReferencing } from "./block-references.ts";
+import { uniqueCopyName } from "./duplicate-name.ts";
+import { EmptyState } from "./EmptyState.tsx";
 import { useBlocks } from "./use-blocks.ts";
 
 /** The reserved block id that opens the editor in create mode. */
@@ -29,13 +31,21 @@ function removeDeviceBlock(id: string): void {
   });
 }
 
-/** Persist a device copy of `source` under a fresh id; returns the new id (or null). */
-function duplicateBlock(source: Block, exercises: readonly Exercise[]): string | null {
+/**
+ * Persist a device copy of `source` under a fresh id; returns the new id (or null).
+ * The copy gets a uniquified "(copy …)" name so duplicating twice never produces a
+ * content-identical block that the merge dedups onto the prior copy → dead page.
+ */
+function duplicateBlock(
+  source: Block,
+  exercises: readonly Exercise[],
+  existingNames: readonly string[],
+): string | null {
   const newId = crypto.randomUUID();
   const copy: Block = {
     ...source,
     id: newId,
-    name: `${source.name} (copy)`,
+    name: uniqueCopyName(source.name, existingNames),
     source: "device",
     items: source.items.map((item) => ({ ...item })),
     contentHash: "" as ContentHash,
@@ -100,7 +110,11 @@ export function BlockCatalog(): ReactNode {
   };
 
   const handleDuplicate = (block: Block): void => {
-    const newId = duplicateBlock(block, exercises);
+    const newId = duplicateBlock(
+      block,
+      exercises,
+      blocks.map((b) => b.name),
+    );
     if (newId !== null) {
       window.location.hash = formatRoute({ kind: "block-detail", id: newId });
     }
@@ -126,7 +140,15 @@ export function BlockCatalog(): ReactNode {
       </div>
 
       {visible.length === 0 ? (
-        <p className="app-shell__note">{seedLoaded ? "No blocks match." : "Loading blocks…"}</p>
+        <EmptyState
+          loaded={seedLoaded}
+          hasAny={blocks.length > 0}
+          loadingLabel="Loading blocks…"
+          noMatchLabel="No blocks match your search."
+          emptyLabel="No blocks yet. Group exercises into a reusable block to get started."
+          createHref={formatRoute({ kind: "block-detail", id: NEW_BLOCK_ID })}
+          createLabel="Create your first block"
+        />
       ) : (
         <ul className="exercise-catalog__list">
           {visible.map((block) => (

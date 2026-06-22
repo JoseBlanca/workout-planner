@@ -8,6 +8,7 @@ import type { Exercise } from "../domain/types.ts";
 import { formatRoute } from "../lib/router.ts";
 import { storeApi } from "../lib/use-store.ts";
 import { blocksReferencing } from "./block-references.ts";
+import { EmptyState } from "./EmptyState.tsx";
 import { allTags, filterExercises } from "./exercise-filter.ts";
 import { useBlocks } from "./use-blocks.ts";
 import { useExercises } from "./use-exercises.ts";
@@ -117,9 +118,15 @@ export function ExerciseCatalog(): ReactNode {
       </div>
 
       {visible.length === 0 ? (
-        <p className="app-shell__note">
-          {seedLoaded ? "No exercises match." : "Loading exercises…"}
-        </p>
+        <EmptyState
+          loaded={seedLoaded}
+          hasAny={exercises.length > 0}
+          loadingLabel="Loading exercises…"
+          noMatchLabel="No exercises match your search."
+          emptyLabel="No exercises yet."
+          createHref={formatRoute({ kind: "exercise-detail", id: NEW_EXERCISE_ID })}
+          createLabel="Create your first exercise"
+        />
       ) : (
         <ul className="exercise-catalog__list">
           {visible.map((exercise) => (
