@@ -245,3 +245,144 @@ a.button {
     flex-direction: column;
   }
 }
+
+/* --- Run view (M6) -------------------------------------------------------- */
+
+.run-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.run-view__head h1 {
+  margin: 0 0 0.25rem;
+}
+
+.run-view__progress {
+  margin: 0;
+  font-weight: 600;
+}
+
+.run-view__bar {
+  height: 0.5rem;
+  background: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.run-view__bar-fill {
+  height: 100%;
+  background: #2563eb;
+  transition: width 0.2s ease;
+}
+
+.run-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.5rem 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  text-align: center;
+}
+
+.run-step--rest {
+  background: #f0f9ff;
+}
+
+.run-step--missing {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.run-step__context {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.run-step__title {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.run-step__image {
+  max-width: 100%;
+  max-height: 40vh;
+  border-radius: 0.5rem;
+}
+
+.run-step__text {
+  text-align: left;
+  width: 100%;
+}
+
+.run-step__metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.run-step__reps {
+  font-size: 2.5rem;
+  font-weight: 700;
+}
+
+.run-step__countdown {
+  font-size: 4rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.run-step__countdown--rest {
+  color: #0284c7;
+}
+
+.run-step__primary {
+  font-size: 1.25rem;
+  padding: 0.85rem 2rem;
+  min-width: 12rem;
+}
+
+.run-step__secondary {
+  padding: 0.6rem 1.5rem;
+}
+
+.run-view__next {
+  margin: 0;
+  text-align: center;
+  color: #6b7280;
+}
+
+.run-view__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.run-view__controls button {
+  flex: 1 1 auto;
+  min-width: 5rem;
+  padding: 0.7rem 1rem;
+}
+
+.run-view__abort {
+  color: #b91c1c;
+}
+
+@media (max-width: 480px) {
+  .run-step__countdown {
+    font-size: 5rem;
+  }
+  .run-step__primary {
+    width: 100%;
+  }
+}
