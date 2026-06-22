@@ -6,6 +6,8 @@
 import type { ReactNode } from "react";
 import { assertNever } from "../domain/types.ts";
 import { formatRoute, type Route, useRoute } from "../lib/router.ts";
+import { ExerciseCatalog } from "./ExerciseCatalog.tsx";
+import { ExerciseEditor } from "./ExerciseEditor.tsx";
 
 interface NavLink {
   readonly route: Route;
@@ -31,9 +33,13 @@ function Placeholder({ title }: { readonly title: string }): ReactNode {
 function renderRoute(route: Route): ReactNode {
   switch (route.kind) {
     case "exercises":
-      return <Placeholder title="Exercises" />;
+      // M3: the real exercise catalog. Other catalogs land in M4/M5.
+      return <ExerciseCatalog />;
     case "exercise-detail":
-      return <Placeholder title={`Exercise: ${route.id}`} />;
+      // M3: detail + create/edit editor. The reserved id "new" (see
+      // ExerciseCatalog.NEW_EXERCISE_ID) opens the editor in create mode;
+      // device ids are UUIDs, so they never collide with "new".
+      return <ExerciseEditor id={route.id} />;
     case "blocks":
       return <Placeholder title="Blocks" />;
     case "block-detail":
