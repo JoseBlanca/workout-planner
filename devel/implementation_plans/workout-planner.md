@@ -257,9 +257,20 @@ phone viewport, reload mid-run and resume; sound fires at zero; `npm run check` 
 
 ---
 
-## M7 — Settings: export / import / clear
+## M7 — Settings: export / import / clear ✅ DONE
 
 **Goal:** backup and transfer device data.
+
+> **Status: complete** (branch `m7-settings`, merged to `main`). 332 tests green; build green
+> (version `__APP_VERSION__` in bundle). Shipped `lib/export-import.ts` (versioned device-only
+> export; robust parseImport — guards JSON, validates envelope/version, drops malformed entries,
+> enforces integer/positive sets/reps/seconds/rest, recomputes all hashes, no prototype
+> pollution; applyImport wraps M1 mergeImport → re-import is a no-op + reference remap) and
+> `components/Settings.tsx` (export download, import file-picker + IndexedDB image rehydrate,
+> clear-with-confirm + currentRun reset, version/build info). Review: 0 critical, 1 high fixed
+> (import bypassed the integer/positive invariant) + a stronger real-builder round-trip test.
+> **Deferred (M8):** Settings clear/import/error paths lack component tests (manually verified);
+> image rehydrate via fetch(dataUrl) could hit a strict CSP.
 
 Steps:
 1. `lib/export-import.ts` — serialize device exercises (with pasted images as base64), blocks,

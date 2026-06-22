@@ -11,6 +11,7 @@ import { BlockEditor } from "./BlockEditor.tsx";
 import { ExerciseCatalog } from "./ExerciseCatalog.tsx";
 import { ExerciseEditor } from "./ExerciseEditor.tsx";
 import { RunView } from "./RunView.tsx";
+import { Settings } from "./Settings.tsx";
 import { WorkoutCatalog } from "./WorkoutCatalog.tsx";
 import { WorkoutEditor } from "./WorkoutEditor.tsx";
 
@@ -25,15 +26,6 @@ const NAV_LINKS: readonly NavLink[] = [
   { route: { kind: "workouts" }, label: "Workouts" },
   { route: { kind: "settings" }, label: "Settings" },
 ];
-
-/** A bare placeholder view; real content arrives in later milestones. */
-function Placeholder({ title }: { readonly title: string }): ReactNode {
-  return (
-    <section>
-      <h1>{title}</h1>
-    </section>
-  );
-}
 
 function renderRoute(route: Route): ReactNode {
   switch (route.kind) {
@@ -63,7 +55,8 @@ function renderRoute(route: Route): ReactNode {
       // M6: the run view (spec §7.5).
       return <RunView workoutId={route.workoutId} />;
     case "settings":
-      return <Placeholder title="Settings" />;
+      // M7: export / import / clear + version (spec §7.6).
+      return <Settings />;
     default:
       return assertNever(route);
   }
