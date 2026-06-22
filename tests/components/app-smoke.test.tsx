@@ -37,11 +37,11 @@ describe("App shell", () => {
     expect(el.querySelector("main h1")?.textContent).toBe("Settings");
   });
 
-  it("renders the run placeholder with the workout id", () => {
-    // Workouts now render the real catalog/editor (M5); the run view stays a
-    // placeholder until M6, and "Start run" navigates here.
+  it("renders the run view for a run route", () => {
+    // M6: the run view. With no matching workout in the (empty) store it shows the
+    // not-found state once the (empty) seed has loaded; either way it must not crash.
     const el = mountAt("#/run/w1");
-    expect(el.querySelector("main h1")?.textContent).toBe("Run: w1");
+    expect(el.querySelector("main")).not.toBeNull();
   });
 
   it("falls back to the default view for an unknown hash", () => {

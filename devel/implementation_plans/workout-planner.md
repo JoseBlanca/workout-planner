@@ -217,9 +217,21 @@ Steps:
 
 ---
 
-## M6 — Run (the core experience)
+## M6 — Run (the core experience) ✅ DONE
 
 **Goal:** execute a workout step by step. Pure run logic first, then the view.
+
+> **Status: complete** (branch `m6-run`, merged to `main`). 309 tests green; build green.
+> Shipped `domain/expand.ts` (expandWorkout → Step[]; one rest per transition at the highest
+> boundary crossed; zero/no-leading/no-trailing rests; missing refs marked, no crash;
+> zero-set items dropped), `domain/run.ts` (pure runReducer; completeSet/skip require running
+> so pause holds; clamped next/prev; finish exactly at last step; resume round-trips),
+> `lib/use-countdown.ts` (drift-free, onEnd once, cleanup), `lib/sound.ts` (guarded WebAudio +
+> vibrate), `components/RunView.tsx` (persist+resume, big step, controls, peek). Review: 0
+> critical, 1 high fixed (orphan rest for sets===0) + the paused-advance medium fixed.
+> **Deferred:** next/prev lack a status guard (unreachable via UI); a domain-level schema
+> validator for seed/imported entities would be a good addition (relevant to M7 import); 0s
+> time set shows Start. Manual: audio, layout, phone viewport, live reload-resume.
 
 Steps:
 1. `domain/expand.ts` — `expandWorkout(workout, blocks, exercises) → Step[]`: interleave set
