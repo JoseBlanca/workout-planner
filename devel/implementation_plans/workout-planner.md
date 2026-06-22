@@ -89,9 +89,20 @@ green. No UI yet.
 
 ---
 
-## M2 — Persistence & app infrastructure
+## M2 — Persistence & app infrastructure ✅ DONE
 
 **Goal:** storage, routing, and the app shell the views plug into.
+
+> **Status: complete** (branch `m2-persistence-shell`, merged to `main`). 90 tests green;
+> `npm run build` green. Shipped `lib/store.ts` (versioned localStorage, never-throw load
+> with recovery, discriminated save, migrate seam; Storage injected), `lib/image-store.ts`
+> (IndexedDB blob store, IDBFactory injected; tested with a hand-rolled in-memory fake — no
+> new runtime deps), `lib/router.ts` (pure parseRoute/formatRoute + useRoute), `lib/use-store.ts`
+> (useSyncExternalStore, stable snapshot, cross-tab sync), `components/App.tsx` (nav + route
+> switch over empty placeholder views). `jsdom` added as a dev dependency. Review: 1 critical
+> fixed (parseRoute URIError on malformed percent-escape → app blank). Deferred: load() tolerates
+> malformed currentRun without a recovered signal (revisit in M6); migrate re-validates against
+> current shape only (revisit at first real migration); a test hardcodes the store key.
 
 Steps:
 1. `lib/store.ts` — typed `localStorage` layer with a **versioned schema** + migration hook;
