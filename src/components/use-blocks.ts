@@ -8,15 +8,20 @@
 import { useEffect, useState } from "react";
 import { buildCatalog, loadSeed } from "../data/seed.ts";
 import type { Catalog } from "../domain/merge.ts";
-import type { Block, Exercise } from "../domain/types.ts";
+import type { Block, Exercise, Workout } from "../domain/types.ts";
 import { useStore } from "../lib/use-store.ts";
 
 const EMPTY_SEED: Catalog = { exercises: [], blocks: [], workouts: [] };
 
-/** The merged blocks, the merged exercises (for the editor), and a seed-loaded flag. */
+/**
+ * The merged blocks, the merged exercises (for the editor), the merged workouts
+ * (so the catalog can warn which workouts reference a block before removal — spec
+ * §7.1 removal safety), and a seed-loaded flag.
+ */
 export interface BlocksView {
   readonly blocks: readonly Block[];
   readonly exercises: readonly Exercise[];
+  readonly workouts: readonly Workout[];
   readonly seedLoaded: boolean;
 }
 
@@ -44,5 +49,10 @@ export function useBlocks(): BlocksView {
     workouts: device.workouts,
   };
   const merged = buildCatalog(seed, deviceCatalog);
-  return { blocks: merged.blocks, exercises: merged.exercises, seedLoaded };
+  return {
+    blocks: merged.blocks,
+    exercises: merged.exercises,
+    workouts: merged.workouts,
+    seedLoaded,
+  };
 }

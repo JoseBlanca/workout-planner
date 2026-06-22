@@ -37,10 +37,11 @@ describe("App shell", () => {
     expect(el.querySelector("main h1")?.textContent).toBe("Settings");
   });
 
-  it("renders a detail placeholder with the id", () => {
-    // Blocks now render the real editor (M4); workouts remain a placeholder.
-    const el = mountAt("#/workouts/w1");
-    expect(el.querySelector("main h1")?.textContent).toBe("Workout: w1");
+  it("renders the run placeholder with the workout id", () => {
+    // Workouts now render the real catalog/editor (M5); the run view stays a
+    // placeholder until M6, and "Start run" navigates here.
+    const el = mountAt("#/run/w1");
+    expect(el.querySelector("main h1")?.textContent).toBe("Run: w1");
   });
 
   it("falls back to the default view for an unknown hash", () => {

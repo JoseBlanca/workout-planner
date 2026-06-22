@@ -17,7 +17,13 @@
 // referencing seed exercise slugs. The JSON author writes content fields only; the
 // recursive `contentHash` is recomputed by the M1 merge against the merged exercise
 // hashes (so `parseSeedBlocks` leaves a placeholder and `buildCatalog` normalizes).
-// Workout seeds remain an empty stub until M5.
+//
+// Workout seeds (M5): read-only template workouts shipped in `public/workouts.json`,
+// referencing seed block slugs (by id — reference semantics, §10[Q4]). Same pattern:
+// the JSON author writes content fields only (name, ordered blockRefs, the two rest
+// times); the recursive `contentHash` is recomputed by the merge against the merged
+// block hashes. `createdAt` is authored in the JSON (a fixed ISO string) and is NOT
+// part of the content hash.
 
 import { exerciseHash } from "../domain/content-hash.ts";
 import { type Catalog, mergeCatalog } from "../domain/merge.ts";
@@ -29,6 +35,7 @@ import type {
   ExerciseImage,
   MetricKind,
   SetMetric,
+  Workout,
 } from "../domain/types.ts";
 
 const PLACEHOLDER_HASH = "" as ContentHash;
@@ -214,6 +221,65 @@ export function parseSeedBlocks(raw: unknown): Block[] {
   return result;
 }
 
+/** Default createdAt for a seed workout missing one (a fixed, deterministic value). */
+const SEED_WORKOUT_CREATED_AT = "2024-01-01T00:00:00.000Z";
+
+/**
+ * Build one seed Workout from a raw JSON record, or `null` if it lacks a usable
+ * `id`/`name` or has no valid blockRefs. The `contentHash` is left as a placeholder
+ * — the merge recomputes it against the merged block hashes (recursive identity).
+ * `createdAt` is read from the JSON if present, else a fixed default; it is metadata,
+ * never part of the hash. Rest times default to 0 when absent/invalid.
+ */
+function toSeedWorkout(raw: unknown): Workout | null {
+  if (!isObject(raw)) {
+    return null;
+  }
+  const { id, name, blockRefs } = raw;
+  if (typeof id !== "string" || id === "" || typeof name !== "string" || name === "") {
+    return null;
+  }
+  if (!Array.isArray(blockRefs)) {
+    return null;
+  }
+  const refs = blockRefs.filter((r): r is string => typeof r === "string" && r !== "");
+  if (refs.length === 0) {
+    return null;
+  }
+  const restExercises = asNumber(raw.restSecondsBetweenExercises) ?? 0;
+  const restBlocks = asNumber(raw.restSecondsBetweenBlocks) ?? 0;
+  const createdAt = typeof raw.createdAt === "string" ? raw.createdAt : SEED_WORKOUT_CREATED_AT;
+  return {
+    id,
+    name,
+    blockRefs: refs,
+    restSecondsBetweenExercises: restExercises < 0 ? 0 : restExercises,
+    restSecondsBetweenBlocks: restBlocks < 0 ? 0 : restBlocks,
+    createdAt,
+    source: "seed",
+    contentHash: PLACEHOLDER_HASH,
+  };
+}
+
+/**
+ * Validate raw fetched JSON into seed Workouts. Non-array input yields `[]`; entries
+ * missing id/name/blockRefs or with no valid refs are skipped. Each result is stamped
+ * `source: "seed"` with a placeholder hash (normalized on merge). Never throws.
+ */
+export function parseSeedWorkouts(raw: unknown): Workout[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const result: Workout[] = [];
+  for (const entry of raw) {
+    const workout = toSeedWorkout(entry);
+    if (workout !== null) {
+      result.push(workout);
+    }
+  }
+  return result;
+}
+
 /**
  * Merge a seed catalog with the device catalog, deduping by content hash and
  * normalizing every entity's contentHash (M1 `mergeCatalog`). Pure: inputs are
@@ -242,18 +308,19 @@ async function fetchJson(path: string): Promise<unknown> {
 /**
  * Fetch the repo-shipped seed catalog. On ANY fetch/parse failure returns an
  * empty seed catalog (never throws) so the app still works on device data.
- * Exercises and blocks (M4) are parsed and merged (their recursive hashes are
- * recomputed in `buildCatalog`); workout seeds remain an empty stub until M5. The
- * `blocks.json` fetch is tolerated independently so a missing/empty file is fine.
+ * Exercises, blocks (M4) and workouts (M5) are parsed and merged (their recursive
+ * hashes are recomputed in `buildCatalog`). The `blocks.json` and `workouts.json`
+ * fetches are tolerated independently so a missing/empty file is fine.
  */
 export async function loadSeed(): Promise<Catalog> {
   try {
     const rawExercises = await fetchJson("exercises/exercises.json");
     const rawBlocks = await fetchJson("blocks.json").catch(() => []);
+    const rawWorkouts = await fetchJson("workouts.json").catch(() => []);
     return {
       exercises: parseSeedExercises(rawExercises),
       blocks: parseSeedBlocks(rawBlocks),
-      workouts: [],
+      workouts: parseSeedWorkouts(rawWorkouts),
     };
   } catch {
     return { exercises: [], blocks: [], workouts: [] };

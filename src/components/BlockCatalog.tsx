@@ -10,6 +10,7 @@ import type { Block, ContentHash, Exercise } from "../domain/types.ts";
 import { formatRoute } from "../lib/router.ts";
 import { storeApi } from "../lib/use-store.ts";
 import { filterBlocks } from "./block-filter.ts";
+import { workoutsReferencing } from "./block-references.ts";
 import { useBlocks } from "./use-blocks.ts";
 
 /** The reserved block id that opens the editor in create mode. */
@@ -75,14 +76,24 @@ function BlockRow({ block, onRemove, onDuplicate }: RowProps): ReactNode {
 }
 
 export function BlockCatalog(): ReactNode {
-  const { blocks, exercises, seedLoaded } = useBlocks();
+  const { blocks, exercises, workouts, seedLoaded } = useBlocks();
   const [query, setQuery] = useState("");
 
   const nameOf = (id: string): string | undefined => exercises.find((e) => e.id === id)?.name;
   const visible = filterBlocks(blocks, query, nameOf);
 
   const handleRemove = (block: Block): void => {
-    const ok = window.confirm(`Remove "${block.name}"? This cannot be undone.`);
+    // Removal safety (spec §7.1): warn and list any workouts (seed or device) that
+    // reference this block. A removed block becomes a clearly-marked missing-ref
+    // placeholder in those workouts' editors rather than silently breaking the run.
+    const affected = workoutsReferencing(block.id, workouts);
+    const prefix =
+      affected.length === 0
+        ? ""
+        : `This block is used by ${affected.length} workout${affected.length === 1 ? "" : "s"}: ${affected
+            .map((w) => w.name)
+            .join(", ")}. They will show a missing block.\n\n`;
+    const ok = window.confirm(`${prefix}Remove "${block.name}"? This cannot be undone.`);
     if (ok) {
       removeDeviceBlock(block.id);
     }

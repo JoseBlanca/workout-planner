@@ -10,6 +10,8 @@ import { BlockCatalog } from "./BlockCatalog.tsx";
 import { BlockEditor } from "./BlockEditor.tsx";
 import { ExerciseCatalog } from "./ExerciseCatalog.tsx";
 import { ExerciseEditor } from "./ExerciseEditor.tsx";
+import { WorkoutCatalog } from "./WorkoutCatalog.tsx";
+import { WorkoutEditor } from "./WorkoutEditor.tsx";
 
 interface NavLink {
   readonly route: Route;
@@ -50,10 +52,14 @@ function renderRoute(route: Route): ReactNode {
       // BlockCatalog.NEW_BLOCK_ID) opens create mode; device ids are UUIDs.
       return <BlockEditor id={route.id} />;
     case "workouts":
-      return <Placeholder title="Workouts" />;
+      // M5: the real workout catalog.
+      return <WorkoutCatalog />;
     case "workout-detail":
-      return <Placeholder title={`Workout: ${route.id}`} />;
+      // M5: workout detail + create/edit editor. The reserved id "new" (see
+      // WorkoutCatalog.NEW_WORKOUT_ID) opens create mode; device ids are UUIDs.
+      return <WorkoutEditor id={route.id} />;
     case "run":
+      // M6: the run view. Until then "Start run" navigates here to a placeholder.
       return <Placeholder title={`Run: ${route.workoutId}`} />;
     case "settings":
       return <Placeholder title="Settings" />;

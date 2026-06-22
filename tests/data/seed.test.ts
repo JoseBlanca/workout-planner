@@ -5,7 +5,12 @@
 // manually (boundary), but its parsing core is tested here.
 
 import { describe, expect, it } from "vitest";
-import { buildCatalog, parseSeedBlocks, parseSeedExercises } from "../../src/data/seed.ts";
+import {
+  buildCatalog,
+  parseSeedBlocks,
+  parseSeedExercises,
+  parseSeedWorkouts,
+} from "../../src/data/seed.ts";
 import { exerciseHash } from "../../src/domain/content-hash.ts";
 import type { Catalog } from "../../src/domain/merge.ts";
 import type { Exercise } from "../../src/domain/types.ts";
@@ -239,5 +244,100 @@ describe("buildCatalog with seed blocks", () => {
     // a real, non-empty cyrb53 hash (not the placeholder/sentinel)
     expect(block.contentHash).not.toBe("");
     expect(block.contentHash).not.toBe("<<missing>>");
+  });
+});
+
+describe("parseSeedWorkouts", () => {
+  it("parses a well-formed workout, stamping source=seed (hash normalized on merge)", () => {
+    const parsed = parseSeedWorkouts([
+      {
+        id: "quick",
+        name: "Quick",
+        blockRefs: ["full-body-starter", "core-finisher"],
+        restSecondsBetweenExercises: 30,
+        restSecondsBetweenBlocks: 90,
+        createdAt: "2024-01-01T00:00:00.000Z",
+      },
+    ]);
+    expect(parsed).toHaveLength(1);
+    const workout = first(parsed);
+    expect(workout.id).toBe("quick");
+    expect(workout.name).toBe("Quick");
+    expect(workout.source).toBe("seed");
+    expect(workout.blockRefs).toEqual(["full-body-starter", "core-finisher"]);
+    expect(workout.restSecondsBetweenExercises).toBe(30);
+    expect(workout.restSecondsBetweenBlocks).toBe(90);
+    expect(workout.createdAt).toBe("2024-01-01T00:00:00.000Z");
+  });
+
+  it("returns [] for non-array input (never throws)", () => {
+    expect(parseSeedWorkouts({ not: "array" })).toEqual([]);
+    expect(parseSeedWorkouts(null)).toEqual([]);
+    expect(parseSeedWorkouts("nope")).toEqual([]);
+  });
+
+  it("skips malformed entries (missing id / name / no blockRefs)", () => {
+    const raw = [
+      { id: "ok", name: "Good", blockRefs: ["a"] },
+      { name: "no-id", blockRefs: ["a"] },
+      { id: "no-name", blockRefs: ["a"] },
+      { id: "no-refs", name: "Empty", blockRefs: [] },
+      { id: "not-array", name: "X" },
+      42,
+      null,
+    ];
+    expect(parseSeedWorkouts(raw).map((w) => w.name)).toEqual(["Good"]);
+  });
+
+  it("defaults rests to 0 and supplies a fixed createdAt when absent", () => {
+    const workout = first(parseSeedWorkouts([{ id: "x", name: "X", blockRefs: ["a"] }]));
+    expect(workout.restSecondsBetweenExercises).toBe(0);
+    expect(workout.restSecondsBetweenBlocks).toBe(0);
+    expect(typeof workout.createdAt).toBe("string");
+    expect(workout.createdAt).not.toBe("");
+  });
+
+  it("drops non-string blockRefs and keeps the valid ones", () => {
+    const workout = first(
+      parseSeedWorkouts([{ id: "x", name: "X", blockRefs: ["a", 5, "", "b", null] }]),
+    );
+    expect(workout.blockRefs).toEqual(["a", "b"]);
+  });
+});
+
+describe("buildCatalog with seed workouts (recursive hash normalization)", () => {
+  it("normalizes a seed workout's hash against the merged block hashes", () => {
+    const ex = parseSeedExercises([{ id: "push-up", name: "Push-up", metricKind: "reps" }]);
+    const blocks = parseSeedBlocks([
+      {
+        id: "starter",
+        name: "Starter",
+        items: [
+          {
+            exerciseId: "push-up",
+            sets: 3,
+            metric: { kind: "reps", reps: 10 },
+            restSecondsBetweenSets: 30,
+          },
+        ],
+      },
+    ]);
+    const workouts = parseSeedWorkouts([
+      {
+        id: "wk",
+        name: "WK",
+        blockRefs: ["starter"],
+        restSecondsBetweenExercises: 30,
+        restSecondsBetweenBlocks: 60,
+      },
+    ]);
+    const seed: Catalog = { exercises: ex, blocks, workouts };
+    const merged = buildCatalog(seed, EMPTY);
+    expect(merged.workouts).toHaveLength(1);
+    const workout = first(merged.workouts);
+    // a real, non-empty cyrb53 hash (its blockRef resolved, not the missing sentinel)
+    expect(workout.contentHash).not.toBe("");
+    expect(workout.contentHash).not.toBe("<<missing>>");
+    expect(workout.blockRefs).toEqual(["starter"]);
   });
 });
