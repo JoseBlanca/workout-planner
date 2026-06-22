@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Node / Vite (for the upcoming app)
+node_modules
+dist
+dist-ssr
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea

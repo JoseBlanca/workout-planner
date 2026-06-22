@@ -1,0 +1,235 @@
+# workout-planner — Implementation Plan
+
+> Companion to the spec: `~/devel/specs/exercise-trainer.md` (the spec file name predates the
+> `workout-planner` rename). Project repo: `~/devel/web_ejercicio` (to become `workout-planner`).
+> Method: **red/green/refactor TDD** for all pure logic, per `ia/skills/implement-typescript.md`.
+
+## Guiding principles
+
+- **Pure-first.** Push logic into `domain/` and `lib/` pure functions; keep components thin.
+  Pure code is TDD'd before any UI consumes it.
+- **Each milestone is shippable & verifiable.** It ends green on `npm run check` and, where it
+  has UI, is manually checkable in `npm run dev`.
+- **No new dependencies** beyond `react` / `react-dom` (+ dev tooling). Small utilities are
+  hand-rolled (router, storage, markdown, hash, timer, sound).
+- **Review gate.** After each milestone with non-trivial logic, optionally run
+  `ia/skills/code-review.md` → `ia/skills/fix-code-review.md` before moving on.
+
+## Dependency order (why this sequence)
+
+Domain types and content-hash underpin everything → persistence/merge need the types →
+the entity views need persistence → the run needs blocks/workouts to exist → settings and
+polish come last. The run view (the core utility) is reachable only once exercises, blocks and
+workouts can be created, so it is milestone 6.
+
+---
+
+## M0 — Scaffold, tooling & deployment
+
+**Goal:** a strict, tested, deployable empty app.
+
+Steps:
+1. Scaffold Vite + React 19 + TS (`react-ts` template) in the repo; remove boilerplate.
+2. `tsconfig.json` strict (mirror `abi_viewer`: `strict`, `noUncheckedIndexedAccess`,
+   `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, etc.).
+3. Biome config (mirror `abi_viewer`: `noExplicitAny: error`, complexity warn, 2-space/100-col).
+4. Vitest config (node env default; `jsdom` per-file when needed); add `@` → `src` alias.
+5. `vite.config.ts` with `base: "/workout-planner/"`.
+6. `package.json` scripts: `dev`, `build` (`tsc --noEmit && vite build`), `test`, `test:watch`,
+   `coverage`, `lint`, `format`, `check`.
+7. `.gitignore` (node_modules, dist, *.local, .DS_Store).
+8. `.github/workflows/deploy.yml`: on push to default branch → `npm ci && npm run build` →
+   upload `dist/` → deploy via official Pages actions.
+9. Move `ia/skills/` into place (already present); add a short `README.md`.
+10. One smoke test (`tests/smoke.test.ts`) so `npm test` passes.
+
+**Deliverable / acceptance:** `npm run check` green; `npm run dev` serves a placeholder;
+`npm run build` emits `dist/`; CI workflow committed.
+
+---
+
+## M1 — Domain core: types, content hash, merge/dedup (pure, TDD)
+
+**Goal:** the data model and identity rules as pure, fully-tested functions.
+
+Steps (each red→green→refactor):
+1. `domain/types.ts` — `MetricKind`, `SetMetric`, `ExerciseImage`, `Exercise`, `BlockItem`,
+   `Block`, `Workout`, `WorkoutRun`, plus branded `ContentHash`.
+2. `lib/hash.ts` — `cyrb53` over a string; helper `canonicalize(value)` producing deterministic
+   JSON (sorted keys, explicit handling of `undefined` vs missing).
+   - Tests: stable across key order; different content → different hash; same content → same hash.
+3. `domain/content-hash.ts` — `exerciseHash`, `blockHash`, `workoutHash` (recursive through
+   child hashes per spec §6.1).
+   - Tests: identical entities match; any defining-field change differs; pasted-image `dataUrl`
+     included; block/workout hash changes when a child changes.
+4. `domain/merge.ts` — `mergeCatalog(sources)` / `mergeImport(existing, incoming)`: dedup by
+   `contentHash`, remap incoming references (block→exercise, workout→block) to existing ids.
+   - Tests: re-import is a no-op; importing site-shipped item dedups; reference remapping;
+     unresolved reference produces a clearly-marked "missing" marker, not a crash.
+
+**Deliverable / acceptance:** `domain/` + `lib/hash.ts` covered by unit tests; `npm run check`
+green. No UI yet.
+
+---
+
+## M2 — Persistence & app infrastructure
+
+**Goal:** storage, routing, and the app shell the views plug into.
+
+Steps:
+1. `lib/store.ts` — typed `localStorage` layer with a **versioned schema** + migration hook;
+   load/save device exercises (meta), blocks, workouts, current run. Guard JSON parse and
+   quota errors (return discriminated results, never throw on bad reads).
+   - Tests (jsdom or a fake storage): round-trip; corrupt data → safe default; version bump path.
+2. `lib/image-store.ts` — IndexedDB wrapper for pasted image blobs keyed by exercise id
+   (put/get/delete). Thin async API.
+   - Tests with a fake/in-memory IndexedDB (or `jsdom` + fake-indexeddb-style shim written by hand).
+3. `lib/router.ts` + `useRoute` — hash router (`#/exercises`, `#/exercises/:id`, `#/blocks`,
+   `#/blocks/:id`, `#/workouts`, `#/workouts/:id`, `#/run/:workoutId`, `#/settings`).
+   - Tests: parse/format routes; param extraction; unknown route → default.
+4. `lib/use-store.ts` — `useSyncExternalStore` subscription so views react to store changes.
+5. `components/App.tsx` + top nav (Exercises · Blocks · Workouts · Settings); route switch.
+
+**Deliverable / acceptance:** navigating between empty views works; data persists across reload;
+`npm run check` green.
+
+---
+
+## M3 — Exercises (catalog + detail/editor)
+
+**Goal:** browse, create, view and (immutably) edit exercises; load the seed catalog.
+
+Steps:
+1. `lib/markdown.ts` — minimal safe renderer (bold, italics, bullet/numbered lists, links,
+   inline code, line breaks); HTML-escape everything.
+   - Tests: each construct; escaping of `<`, `>`, `&`, quotes; malformed input doesn't throw.
+2. `data/seed.ts` — load `public/exercises/exercises.json` (+ seed `blocks.json`, `workouts.json`
+   stubs) and merge with device data (M1 merge). Author 3–5 sample exercises with images.
+3. `components/ExerciseCatalog.tsx` — list (thumbnail + name), search by name/tag/text snippet,
+   tag filter, add/open/remove (device only), seed vs device badge.
+4. `components/ExerciseEditor.tsx` — form: name required; optional markdown text + live preview;
+   optional **clipboard-paste image** (clearable) → IndexedDB; metric kind, default metric value,
+   default sets, default rest, tags. **Save = create new device exercise** ("Save as new").
+   - Tests (pure helpers): form→`Exercise` builder; "save creates new id/hash"; identical save
+     dedups; paste handler rejects non-image content.
+
+**Deliverable / acceptance:** can create an exercise (name only), paste an image, view rendered
+markdown, edit-as-new; seed exercises appear; removal guards references. `npm run check` green.
+
+---
+
+## M4 — Blocks (catalog + detail/editor)
+
+**Goal:** compose reusable blocks from exercises.
+
+Steps:
+1. `components/BlockCatalog.tsx` — list/search; add/open/remove; seed badge + **Duplicate**.
+2. `components/BlockEditor.tsx` — name; add exercises from catalog; reorder; per-item sets /
+   reps-or-time / rest (prefilled from exercise defaults, overridable); ≥1 item required.
+   Device blocks edit in place; seed blocks offer **Duplicate to edit**.
+   - Tests (pure helpers): build/validate `Block` (≥1 item, valid metrics); reorder; default
+     prefill + override; editing a device block recomputes its hash.
+
+**Deliverable / acceptance:** create/edit blocks; defaults prefill and override; `npm run check` green.
+
+---
+
+## M5 — Workouts (catalog + detail/editor)
+
+**Goal:** assemble workouts from blocks with rest configuration.
+
+Steps:
+1. `components/WorkoutCatalog.tsx` — list/search; add/open/remove; seed badge + Duplicate;
+   **Start run** on each workout.
+2. `components/WorkoutEditor.tsx` — name; add/reorder blocks (by reference); set
+   `restSecondsBetweenExercises` and `restSecondsBetweenBlocks`.
+   - Tests (pure helpers): build/validate `Workout`; reference-by-id semantics (editing a block
+     reflects in workouts that use it); hash recompute.
+
+**Deliverable / acceptance:** create/edit workouts; block edits propagate (reference semantics);
+`npm run check` green.
+
+---
+
+## M6 — Run (the core experience)
+
+**Goal:** execute a workout step by step. Pure run logic first, then the view.
+
+Steps:
+1. `domain/expand.ts` — `expandWorkout(workout, blocks, exercises) → Step[]`: interleave set
+   steps and rest steps at three levels (between sets / exercises / blocks); discriminated
+   `Step` union (`set` | `rest`), each carrying what the UI must show.
+   - Tests: single set, multi-set with rest-between-sets, multi-exercise, multi-block; zero rest
+     omitted; missing reference → marked-missing step (no crash); step counts exact.
+2. `domain/run.ts` — pure run reducer / state machine over `Step[]` + `WorkoutRun`: actions
+   `start`, `completeSet` (reps Done / time countdown end), `skip`, `next`, `prev`, `pause`,
+   `resume`, `finish`. Advances index, tracks completed steps, computes `status`.
+   - Tests: full happy path to `finished`; skip; prev/next bounds; pause/resume; resume from a
+     persisted mid-run state lands on the right step.
+3. `lib/use-countdown.ts` — timestamp-based countdown hook (start/pause/skip; fires onEnd).
+   - Tests with `vi.useFakeTimers()`: counts down, fires once at zero, no drift, cleans up.
+4. `lib/sound.ts` — short end-of-countdown cue (WebAudio beep; no asset dependency). Optional
+   vibration via `navigator.vibrate` when present.
+5. `components/RunView.tsx` — large current step (image + markdown + reps **Done**, or **Start**
+   + big countdown; rest auto-starts/auto-advances with **Skip**); Pause/Resume, Prev/Next,
+   Finish/Abort; progress (step X/N) + next-exercise peek; persist run for resume on reload.
+
+**Deliverable / acceptance:** start a workout from its catalog, run it end to end on desktop and
+phone viewport, reload mid-run and resume; sound fires at zero; `npm run check` green.
+
+---
+
+## M7 — Settings: export / import / clear
+
+**Goal:** backup and transfer device data.
+
+Steps:
+1. `lib/export-import.ts` — serialize device exercises (with pasted images as base64), blocks,
+   workouts to a JSON file; parse + validate + merge on import (reuse M1 merge for dedup).
+   - Tests: export→import round-trip is a no-op (dedup); malformed file → specific error;
+     partial/old-schema import handled; images survive the round-trip.
+2. `components/Settings.tsx` — Export (download), Import (file picker), Clear device data
+   (confirm), app version/build info.
+
+**Deliverable / acceptance:** export a file, clear data, re-import and get the same catalog back;
+`npm run check` green.
+
+---
+
+## M8 — Polish
+
+**Goal:** make it pleasant and robust on a phone during a workout.
+
+Steps:
+1. Responsive / mobile-first pass (run view especially: large tap targets, readable countdown).
+2. Accessibility: focus management, labels, keyboard for editors, color contrast.
+3. Sound/vibration cue refinement; optional "keep screen awake" (Wake Lock API if available).
+4. Empty/edge-state UX (no exercises yet, missing references shown clearly).
+5. Final review pass (`code-review.md` → `fix-code-review.md`); update `README.md`.
+
+**Deliverable / acceptance:** smooth on desktop + mobile viewport; deployed to GitHub Pages and
+loads under `/workout-planner/`.
+
+---
+
+## Cross-cutting checklist (every milestone)
+
+- [ ] New behavior covered by a test that was seen to fail, then pass (red→green).
+- [ ] `npm run check` green (tsc + Biome + Vitest); no `any`, no unjustified `!`.
+- [ ] Edge cases covered: empty / single / boundary / malformed / missing-reference.
+- [ ] Pure logic lives in `domain/`/`lib/`; components stay thin.
+- [ ] Manual checks (visual/layout, real clipboard paste, real audio) noted, not skipped silently.
+
+## Milestone summary
+
+| # | Milestone | Core output | Demoable? |
+|---|-----------|-------------|-----------|
+| M0 | Scaffold & deploy | Strict project + CI to Pages | placeholder |
+| M1 | Domain core | types, content hash, merge/dedup | tests only |
+| M2 | Persistence & shell | store, IndexedDB, router, nav | empty views |
+| M3 | Exercises | catalog + editor + seed + markdown + paste | yes |
+| M4 | Blocks | catalog + editor | yes |
+| M5 | Workouts | catalog + editor | yes |
+| M6 | Run | expand + state machine + run view + timer + sound | yes (core) |
+| M7 | Settings | export / import / clear | yes |
+| M8 | Polish | responsive, a11y, deploy | yes (shipped) |
