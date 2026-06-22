@@ -19,11 +19,21 @@ export type Route =
 /** The route shown for `#/`, an empty hash, or anything unrecognised. */
 export const DEFAULT_ROUTE: Route = { kind: "exercises" };
 
+/** Percent-decode a single segment; a malformed escape yields `null` (not a throw). */
+function decodeSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null; // e.g. "50%" or a truncated "%E0%A4%A" -> URIError
+  }
+}
+
 /**
  * Split a hash into path segments. Strips a leading `#` and `/`, drops a trailing
- * slash, and percent-decodes each segment. Empty input yields no segments.
+ * slash, and percent-decodes each segment. Empty input yields no segments. Returns
+ * `null` if any segment is a malformed percent-escape (so the caller can fall back).
  */
-function segmentsOf(hash: string): string[] {
+function segmentsOf(hash: string): string[] | null {
   let path = hash;
   if (path.startsWith("#")) {
     path = path.slice(1);
@@ -37,12 +47,24 @@ function segmentsOf(hash: string): string[] {
   if (path === "") {
     return [];
   }
-  return path.split("/").map((segment) => decodeURIComponent(segment));
+  const segments: string[] = [];
+  for (const raw of path.split("/")) {
+    const decoded = decodeSegment(raw);
+    if (decoded === null) {
+      return null;
+    }
+    segments.push(decoded);
+  }
+  return segments;
 }
 
 /** Parse a location hash into a `Route`. Never throws; unknown -> DEFAULT_ROUTE. */
 export function parseRoute(hash: string): Route {
-  const [head, param, extra] = segmentsOf(hash);
+  const segments = segmentsOf(hash);
+  if (segments === null) {
+    return DEFAULT_ROUTE; // malformed percent-escape
+  }
+  const [head, param, extra] = segments;
   if (head === undefined) {
     return DEFAULT_ROUTE;
   }

@@ -19,6 +19,14 @@ describe("parseRoute", () => {
     expect(parseRoute("#/run/w1")).toEqual({ kind: "run", workoutId: "w1" });
   });
 
+  it("never throws on a malformed percent-escape; falls back to the default", () => {
+    // decodeURIComponent throws URIError on these; parseRoute must not propagate it.
+    expect(() => parseRoute("#/blocks/50%")).not.toThrow();
+    expect(parseRoute("#/blocks/50%")).toEqual(DEFAULT_ROUTE);
+    expect(() => parseRoute("#/exercises/%E0%A4%A")).not.toThrow();
+    expect(parseRoute("#/exercises/%E0%A4%A")).toEqual(DEFAULT_ROUTE);
+  });
+
   it("falls back to the default route for empty/unknown hashes", () => {
     expect(parseRoute("")).toEqual(DEFAULT_ROUTE);
     expect(parseRoute("#")).toEqual(DEFAULT_ROUTE);
