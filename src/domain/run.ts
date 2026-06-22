@@ -91,12 +91,15 @@ export function runReducer(
   const stepCount = steps.length;
   switch (action.type) {
     case "completeSet":
-      if (state.status === "finished") {
+      // Pause holds the run: a paused (or finished) run does not advance. The
+      // user must resume first. This guards both the reps "Done" button and a
+      // rest/time auto-advance from slipping through while paused.
+      if (state.status !== "running") {
         return state;
       }
       return advance(state, stepCount, true);
     case "skip":
-      if (state.status === "finished") {
+      if (state.status !== "running") {
         return state;
       }
       return advance(state, stepCount, false);

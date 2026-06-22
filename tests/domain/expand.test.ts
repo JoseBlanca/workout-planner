@@ -252,3 +252,36 @@ describe("expandWorkout — exact step count fixture", () => {
     expect(expandWorkout(w, new Map(), new Map())).toEqual([]);
   });
 });
+
+// --- malformed input: an item with zero sets -----------------------------
+// sets >= 1 is enforced in the editor, but a malformed seed/import could reach
+// expandWorkout. A zero-set item must contribute NO steps and NO orphan rest
+// (no leading/trailing/dangling rest around it).
+
+describe("expandWorkout — zero-set item (malformed)", () => {
+  it("does not emit a leading rest when the first item has zero sets", () => {
+    const b = block({ id: "b1", items: [repsItem("e-push", 0), repsItem("e-squat", 1)] });
+    const w = workout({ blockRefs: ["b1"], restSecondsBetweenExercises: 60 });
+    const steps = expandWorkout(w, mapById([b]), mapById([PUSHUP, SQUAT]));
+    expect(kinds(steps)).toEqual(["set"]);
+    expect(at(steps, 0).kind).toBe("set");
+  });
+
+  it("does not emit a trailing rest when the last item has zero sets", () => {
+    const b = block({ id: "b1", items: [repsItem("e-push", 1), repsItem("e-squat", 0)] });
+    const w = workout({ blockRefs: ["b1"], restSecondsBetweenExercises: 60 });
+    const steps = expandWorkout(w, mapById([b]), mapById([PUSHUP, SQUAT]));
+    expect(kinds(steps)).toEqual(["set"]);
+  });
+
+  it("does not emit a rest around a zero-set item in the middle", () => {
+    const b = block({
+      id: "b1",
+      items: [repsItem("e-push", 1), repsItem("e-plank", 0), repsItem("e-squat", 1)],
+    });
+    const w = workout({ blockRefs: ["b1"], restSecondsBetweenExercises: 60 });
+    const steps = expandWorkout(w, mapById([b]), mapById([PUSHUP, PLANK, SQUAT]));
+    // Exactly one exercise-boundary rest, between the two real set steps.
+    expect(kinds(steps)).toEqual(["set", "rest", "set"]);
+  });
+});

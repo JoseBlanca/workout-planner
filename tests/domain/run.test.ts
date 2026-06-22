@@ -171,6 +171,21 @@ describe("runReducer — pause/resume", () => {
     const finished = runReducer({ ...freshRun(), status: "finished" }, { type: "resume" }, STEPS);
     expect(finished.status).toBe("finished");
   });
+
+  it("completeSet is a no-op while paused (pause holds the current set)", () => {
+    const paused = runReducer(freshRun(), { type: "pause" }, STEPS);
+    const after = runReducer(paused, { type: "completeSet" }, STEPS);
+    expect(after.currentStepIndex).toBe(0);
+    expect(after.completedStepIndices).toEqual([]);
+    expect(after.status).toBe("paused");
+  });
+
+  it("skip is a no-op while paused", () => {
+    const paused = runReducer(freshRun(), { type: "pause" }, STEPS);
+    const after = runReducer(paused, { type: "skip" }, STEPS);
+    expect(after.currentStepIndex).toBe(0);
+    expect(after.status).toBe("paused");
+  });
 });
 
 // --- finish / abort ------------------------------------------------------

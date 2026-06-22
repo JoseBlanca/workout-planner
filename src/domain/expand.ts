@@ -204,7 +204,10 @@ export function expandWorkout(
   blocksById: ReadonlyMap<string, Block>,
   exercisesById: ReadonlyMap<string, Exercise>,
 ): Step[] {
-  const items = flattenItems(workout, blocksById, exercisesById);
+  // An item with no sets (malformed seed/import — the editor enforces sets >= 1)
+  // contributes no set steps, so drop it entirely; otherwise it would inject an
+  // orphan boundary rest (a leading/trailing/dangling rest) around nothing.
+  const items = flattenItems(workout, blocksById, exercisesById).filter((item) => item.sets >= 1);
   const steps: Step[] = [];
 
   items.forEach((item, itemIndex) => {
