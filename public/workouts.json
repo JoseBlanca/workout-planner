@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "quick-full-body",
+    "name": "Quick Full Body",
+    "blockRefs": ["full-body-starter", "core-finisher"],
+    "restSecondsBetweenExercises": 30,
+    "restSecondsBetweenBlocks": 90,
+    "createdAt": "2024-01-01T00:00:00.000Z"
+  }
+]
