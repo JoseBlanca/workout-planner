@@ -11,9 +11,10 @@ permissions:
   pages: write
   id-token: write
 
+# Don't cancel an in-flight deployment; let it finish to avoid a half-published site.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -30,6 +31,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Quality gate (tsc + Biome + tests)
+        run: npm run check
 
       - name: Build
         run: npm run build
